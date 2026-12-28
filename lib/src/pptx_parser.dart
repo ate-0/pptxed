@@ -8,9 +8,11 @@ import 'drawingml.dart';
 import 'ooxml.dart';
 import 'pptx_package.dart';
 import 'slide_model.dart';
+import 'slide_timing.dart';
 import 'tables.dart';
 import 'text_styles.dart';
 import 'theme.dart';
+import 'timing_parser.dart';
 
 /// Reads a whole PowerPoint into the slide model. Pure Dart: it runs in
 /// a background isolate. Throws a [SlideFileException] for files that are not
@@ -25,48 +27,53 @@ Deck parsePptx(Uint8List bytes) {
     size: slideSizeEmu(p),
     slides: [for (final part in parts) reader.slide(part)],
     images: reader.images,
+    sounds: reader.sounds,
   );
 }
 
 /// What the `a:hlinkClick` [click] of [owner] does, if it can be done here:
 /// PowerPoint's jumps (next, previous, first, last, last viewed, end of the
 /// show), a jump to one of the slides shown ([slideIndex]: part to index), or
-/// a web page or e-mail address. Macros, programs, sounds, other files and
-/// other presentations do nothing.
+/// a web page or e-mail address; and the sound it plays ([keepSound] gives its
+/// key). Macros, programs, other files and other presentations do nothing.
 SlideLink? readSlideLink(
   PptxPackage p,
   String owner,
   XmlElement? click,
-  Map<String, int> slideIndex,
-) {
+  Map<String, int> slideIndex, {
+  String? Function(String? rel)? keepSound,
+}) {
   if (click == null) return null;
+  final sound = keepSound?.call(relAttr(child(click, 'snd'), 'embed'));
+  final onlySound = sound == null ? null : SoundLink(sound);
   final action = attr(click, 'action') ?? '';
   final rel = relAttr(click, 'id');
   if (action.startsWith('ppaction://hlinkshowjump')) {
     final jump = Uri.tryParse(action)?.queryParameters['jump'];
-    return switch (jump) {
-      'nextslide' => const JumpLink(SlideJump.next),
-      'previousslide' => const JumpLink(SlideJump.previous),
-      'firstslide' => const JumpLink(SlideJump.first),
-      'lastslide' => const JumpLink(SlideJump.last),
-      'lastslideviewed' => const JumpLink(SlideJump.lastViewed),
-      'endshow' => const JumpLink(SlideJump.end),
+    final to = switch (jump) {
+      'nextslide' => SlideJump.next,
+      'previousslide' => SlideJump.previous,
+      'firstslide' => SlideJump.first,
+      'lastslide' => SlideJump.last,
+      'lastslideviewed' => SlideJump.lastViewed,
+      'endshow' => SlideJump.end,
       _ => null,
     };
+    return to == null ? onlySound : JumpLink(to, sound: sound);
   }
   if (action == 'ppaction://hlinksldjump') {
     final index = slideIndex[p.target(owner, rel)];
-    return index == null ? null : SlideIndexLink(index);
+    return index == null ? onlySound : SlideIndexLink(index, sound: sound);
   }
   if (action.isEmpty && rel != null && rel.isNotEmpty) {
     final r = p.rels(owner)[rel];
-    if (r == null || !r.external) return null;
+    if (r == null || !r.external) return onlySound;
     final scheme = Uri.tryParse(r.target)?.scheme.toLowerCase();
     if (scheme == 'http' || scheme == 'https' || scheme == 'mailto') {
-      return WebLink(r.target);
+      return WebLink(r.target, sound: sound);
     }
   }
-  return null;
+  return onlySound;
 }
 
 /// A shape's own `a:hlinkClick` (in its `p:cNvPr`), if any.
@@ -74,6 +81,15 @@ XmlElement? clickOf(XmlElement shape) {
   for (final nv in ['nvSpPr', 'nvPicPr', 'nvGrpSpPr', 'nvCxnSpPr']) {
     final click = at(shape, [nv, 'cNvPr', 'hlinkClick']);
     if (click != null) return click;
+  }
+  return null;
+}
+
+/// The number of a shape on its slide, if it has one.
+int? idOf(XmlElement shape) {
+  for (final nv in shape.childElements) {
+    final id = int.tryParse(attr(child(nv, 'cNvPr'), 'id') ?? '');
+    if (id != null) return id == 0 ? null : id;
   }
   return null;
 }
@@ -89,9 +105,15 @@ class _DeckReader {
   /// The slides shown: part path to index.
   final Map<String, int> slideIndex;
 
-  SlideLink? link(String owner, XmlElement? click) =>
-      readSlideLink(p, owner, click, slideIndex);
+  SlideLink? link(String owner, XmlElement? click) => readSlideLink(
+    p,
+    owner,
+    click,
+    slideIndex,
+    keepSound: (rel) => keepSound(owner, rel),
+  );
   final Map<String, Uint8List> images = {};
+  final Map<String, Uint8List> sounds = {};
   late final size = slideSizeEmu(p);
 
   /// The presentation's table styles (`ppt/tableStyles.xml`).
@@ -119,6 +141,43 @@ class _DeckReader {
     if (bytes == null) return null;
     images[target] = lightPng(bytes);
     return target;
+  }
+
+  /// Keeps the sound [rel] of [part]; its key in [sounds].
+  String? keepSound(String part, String? rel) {
+    final target = p.target(part, rel);
+    if (target == null) return null;
+    if (sounds.containsKey(target)) return target;
+    final bytes = p.bytes(target);
+    if (bytes == null) return null;
+    sounds[target] = bytes;
+    return target;
+  }
+
+  /// The sounds of the pictures below [tree], played as [plays] says.
+  Map<int, SlideMedia> media(
+    XmlElement? tree,
+    String part,
+    Map<int, SlideMedia Function(String sound)> plays,
+  ) {
+    final out = <int, SlideMedia>{};
+    for (final e
+        in tree == null
+            ? const <XmlElement>[]
+            : descendantsNamed(tree, 'pic')) {
+      final props = at(e, ['nvPicPr', 'nvPr']);
+      final audio = child(props, 'audioFile') ?? child(props, 'wavAudioFile');
+      final id = idOf(e);
+      if (audio == null || id == null) continue;
+      // The file itself is in `p14:media`; older ones link to it.
+      final inside = descendantsNamed(props!, 'media').firstOrNull;
+      final sound =
+          keepSound(part, relAttr(inside, 'embed')) ??
+          keepSound(part, relAttr(audio, 'embed') ?? relAttr(audio, 'link'));
+      if (sound == null) continue;
+      out[id] = plays[id]?.call(sound) ?? SlideMedia(sound);
+    }
+    return out;
   }
 
   SlideModel slide(String part) {
@@ -168,8 +227,16 @@ class _DeckReader {
       defaultText: child(root(p.presentationPart), 'defaultTextStyle'),
     );
     final showMaster = boolAttr(slide, 'showMasterSp', true);
+    final times = TimingReader(
+      colours: colours,
+      keepSound: (rel) => keepSound(part, rel),
+    );
+    final timing = times.read(slide);
     return SlideModel(
       background: background,
+      timing: timing,
+      transition: times.transition(slide),
+      media: media(at(slide, ['cSld', 'spTree']), part, times.media),
       elements: [
         if (showMaster &&
             boolAttr(layout, 'showMasterSp', true) &&
@@ -277,6 +344,7 @@ class _TreeReader {
     final children = read(e, level, inner, owner);
     if (place == null || children.isEmpty) return null;
     return GroupElement(
+      id: level == _Level.slide ? idOf(e) : null,
       box: place.box,
       rotation: place.rotation,
       flipH: place.flipH,
@@ -328,6 +396,7 @@ class _TreeReader {
       );
     }
     return ShapeElement(
+      id: level == _Level.slide ? idOf(e) : null,
       box: where.box,
       rotation: where.rotation,
       flipH: where.flipH,
@@ -351,17 +420,19 @@ class _TreeReader {
         .nonNulls
         .firstOrNull;
     if (place == null) return null;
+    final id = level == _Level.slide ? idOf(e) : null;
     final blipFill = child(e, 'blipFill');
     final key = ctx.keepImage(relAttr(child(blipFill, 'blip'), 'embed'));
     if (key == null) {
-      return MissingElement(box: place.box, label: 'Picture');
+      return MissingElement(id: id, box: place.box, label: 'Picture');
     }
     final lower = key.toLowerCase();
     if (lower.endsWith('.emf') || lower.endsWith('.wmf')) {
-      return MissingElement(box: place.box, label: 'Picture (EMF)');
+      return MissingElement(id: id, box: place.box, label: 'Picture (EMF)');
     }
     final props = _props(e);
     return PictureElement(
+      id: id,
       box: place.box,
       rotation: place.rotation,
       flipH: place.flipH,
@@ -387,6 +458,7 @@ class _TreeReader {
   ) {
     final place = placementOf(child(e, 'xfrm'));
     if (place == null) return null;
+    final id = level == _Level.slide ? idOf(e) : null;
     final data = at(e, ['graphic', 'graphicData']);
     final uri = attr(data, 'uri') ?? '';
     if (uri.endsWith('/table') && child(data, 'tbl') != null) {
@@ -397,14 +469,15 @@ class _TreeReader {
         styles: deck.tableStyles,
         textDefaults: [?defaultText],
         fonts: fonts,
+        id: id,
       );
     }
     if (uri.endsWith('/diagram')) {
-      return _smartArt(data!, place.box, ctx, owner) ??
-          MissingElement(box: place.box, label: 'SmartArt');
+      return _smartArt(data!, place.box, ctx, owner, id) ??
+          MissingElement(id: id, box: place.box, label: 'SmartArt');
     }
     if (uri.endsWith('/chart')) {
-      return MissingElement(box: place.box, label: 'Chart');
+      return MissingElement(id: id, box: place.box, label: 'Chart');
     }
     if (uri.endsWith('/ole')) {
       // Embedded objects keep a picture of themselves.
@@ -413,11 +486,11 @@ class _TreeReader {
         relAttr(at(pic, ['blipFill', 'blip']), 'embed'),
       );
       if (key != null) {
-        return PictureElement(box: place.box, image: key);
+        return PictureElement(id: id, box: place.box, image: key);
       }
-      return MissingElement(box: place.box, label: 'Embedded object');
+      return MissingElement(id: id, box: place.box, label: 'Embedded object');
     }
-    return MissingElement(box: place.box, label: 'Object');
+    return MissingElement(id: id, box: place.box, label: 'Object');
   }
 
   /// SmartArt as the shapes PowerPoint saved for it (`dsp:drawing`), in a
@@ -427,6 +500,7 @@ class _TreeReader {
     Rect box,
     DrawingContext ctx,
     String owner,
+    int? id,
   ) {
     final ids = child(data, 'relIds');
     final model = deck.p.target(owner, relAttr(ids, 'dm'));
@@ -451,6 +525,7 @@ class _TreeReader {
     );
     if (children.isEmpty) return null;
     return GroupElement(
+      id: id,
       box: box,
       childBox: Rect.fromLTWH(0, 0, box.width, box.height),
       children: children,

@@ -93,17 +93,46 @@ class FontChoice {
 
 /// Draws [body] in [box] (slide units), where one unit is [px] device pixels.
 /// Text is laid out in device pixels, so it is sharp at any zoom.
-void paintText(Canvas c, TextBody body, Rect box, double px, FontChoice fonts) {
+/// Only the paragraphs that [only] picks, when given (animated text).
+void paintText(
+  Canvas c,
+  TextBody body,
+  Rect box,
+  double px,
+  FontChoice fonts, {
+  bool Function(int paragraph)? only,
+}) {
   final laid = _layoutBody(body, box, px, fonts);
   if (laid == null) return;
   c
     ..save()
     ..translate(laid.inner.left, laid.inner.top)
     ..scale(1 / px);
-  for (final (item, y) in laid.paragraphs) {
-    item.paint(c, y);
+  for (final (i, (item, y)) in laid.paragraphs.indexed) {
+    if (only == null || only(i)) item.paint(c, y);
   }
   c.restore();
+}
+
+/// Where each paragraph of [body] lies when drawn in [box] (EMU), as wide as
+/// the text area.
+List<Rect> paragraphBoxes(
+  TextBody body,
+  Rect box,
+  FontChoice fonts, {
+  double px = 1 / 9525, // about 96 pixels to the inch
+}) {
+  final laid = _layoutBody(body, box, px, fonts);
+  if (laid == null) return List.filled(body.paragraphs.length, box);
+  return [
+    for (final (item, y) in laid.paragraphs)
+      Rect.fromLTWH(
+        laid.inner.left,
+        laid.inner.top + y / px,
+        laid.inner.width,
+        item.height / px,
+      ),
+  ];
 }
 
 /// Where the linked text of [body] lies when drawn in [box] (EMU): a box

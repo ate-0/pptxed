@@ -6,14 +6,16 @@ import 'slide_text.dart';
 
 /// The link under [at] (EMU) on [slide]: the front-most shape, picture or
 /// group with one, or linked text, as a slide show finds it. [slop] (EMU)
-/// widens every target a little, for fingers.
+/// widens every target a little, for fingers; only what is [shown] counts.
 SlideLink? linkAt(
   SlideModel slide,
   Offset at, {
   double slop = 0,
   FontChoice fonts = const FontChoice(),
+  bool Function(SlideElement e)? shown,
 }) {
   for (final e in slide.elements.reversed) {
+    if (shown != null && !shown(e)) continue;
     final link = _linkIn(e, at, slop, fonts);
     if (link != null) return link;
   }
@@ -40,6 +42,13 @@ Offset _unturn(Offset p, double degrees) {
   final c = math.cos(a), s = math.sin(a);
   return Offset(p.dx * c - p.dy * s, p.dx * s + p.dy * c);
 }
+
+/// Whether [at] (EMU) is on [e], or at most [slop] beside it.
+bool isOn(SlideElement e, Offset at, double slop) => (Offset.zero & e.box.size)
+    .inflate(slop)
+    .contains(
+      _unturn(at - e.box.center, e.rotation) + e.box.size.center(Offset.zero),
+    );
 
 SlideLink? _linkIn(SlideElement e, Offset at, double slop, FontChoice fonts) {
   final b = e.box;

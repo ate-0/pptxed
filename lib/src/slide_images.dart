@@ -42,6 +42,10 @@ class SlideImages {
   final Map<String, ui.Image> _images = {};
   final Set<String> _broken = {};
 
+  /// How wide each picture was asked for (infinite: it is as big as it gets).
+  final Map<String, double> _widths = {};
+  bool _disposed = false;
+
   /// Decodes [bytes] [width] pixels wide, keeping its proportions.
   static Future<ui.Image> decodeAt(Uint8List bytes, int width) async {
     final codec = await ui.instantiateImageCodec(
@@ -59,9 +63,10 @@ class SlideImages {
   /// The decoded picture [key], if it is ready.
   ui.Image? of(String key) => _images[key];
 
-  /// Decodes the pictures of slide [index] for drawing at [pxPerEmu].
-  Future<void> prepare(Deck deck, int index, double pxPerEmu) async {
-    if (index < 0 || index >= deck.slides.length) return;
+  /// The pictures of slide [index] with how wide (px) each is drawn at
+  /// [pxPerEmu], but those that are ready for it or cannot be read.
+  Map<String, int> missing(Deck deck, int index, double pxPerEmu) {
+    if (index < 0 || index >= deck.slides.length) return const {};
     final wanted = <String, double>{};
     void want(String key, double px, ui.Rect? crop) {
       final whole = px / math.max(0.01, crop?.width ?? 1);
@@ -89,16 +94,26 @@ class SlideImages {
     if (slide.background case PictureFill(:final image, :final crop)) {
       want(image, deck.size.width * pxPerEmu, crop);
     }
-    for (final MapEntry(key: key, value: px) in wanted.entries) {
-      final bytes = deck.images[key];
-      if (bytes == null || _broken.contains(key)) continue;
-      final width = math.max(1, px.ceil());
-      final have = _images[key];
-      if (have != null && have.width >= width) continue;
+    return {
+      for (final MapEntry(key: key, value: px) in wanted.entries)
+        if (deck.images.containsKey(key) &&
+            !_broken.contains(key) &&
+            (_widths[key] ?? 0) < px)
+          key: math.max(1, px.ceil()),
+    };
+  }
+
+  /// Decodes the pictures of slide [index] for drawing at [pxPerEmu].
+  Future<void> prepare(Deck deck, int index, double pxPerEmu) async {
+    final wanted = missing(deck, index, pxPerEmu);
+    for (final MapEntry(key: key, value: width) in wanted.entries) {
       try {
-        final image = await _decode(bytes, width);
+        final image = await _decode(deck.images[key]!, width);
+        if (_disposed) return image.dispose();
         _images.remove(key)?.dispose();
         _images[key] = image;
+        // A small picture is never decoded bigger than it is.
+        _widths[key] = image.width < width ? double.infinity : 0.0 + width;
       } catch (_) {
         _broken.add(key); // not a picture Flutter can read: left out
       }
@@ -110,11 +125,13 @@ class SlideImages {
     _images.removeWhere((key, image) {
       if (keys.contains(key)) return false;
       image.dispose();
+      _widths.remove(key);
       return true;
     });
   }
 
   void dispose() {
+    _disposed = true;
     for (final image in _images.values) {
       image.dispose();
     }

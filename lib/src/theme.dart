@@ -176,6 +176,17 @@ Color _modify(Color c, Iterable<XmlElement> modifiers) {
   );
 }
 
+/// [c] with its hue turned by [h] (a share of the circle), and [s] and [l] more
+/// saturation and lightness.
+Color shiftHsl(Color c, double h, double s, double l) {
+  final own = _Hsl.of(c.r, c.g, c.b);
+  return _Hsl(
+    (own.h + h) % 1,
+    (own.s + s).clamp(0.0, 1.0),
+    (own.l + l).clamp(0.0, 1.0),
+  ).toColor(c.a);
+}
+
 /// Hue (0..1), saturation and lightness.
 class _Hsl {
   const _Hsl(this.h, this.s, this.l);

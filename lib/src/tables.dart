@@ -18,6 +18,7 @@ TableElement readTable(
   required XmlElement? styles,
   required List<XmlElement> textDefaults,
   required ThemeFonts fonts,
+  int? id,
 }) {
   final columns = [
     for (final c in childrenNamed(child(tbl, 'tblGrid'), 'gridCol'))
@@ -118,6 +119,7 @@ TableElement readTable(
     }
   }
   return TableElement(
+    id: id,
     box: box,
     columnsEmu: columns,
     rowsEmu: heights,

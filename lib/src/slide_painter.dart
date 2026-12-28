@@ -16,32 +16,65 @@ void paintSlide(
   SlideImages images, {
   FontChoice fonts = const FontChoice(),
 }) {
-  final slide = deck.slides[index];
-  final whole = Offset.zero & deck.size;
   canvas
     ..save()
     ..scale(pxPerEmu)
-    ..clipRect(whole)
-    ..drawRect(whole, Paint()..color = const Color(0xFFFFFFFF));
-  final p = _Painter(canvas, images, fonts);
-  if (slide.background case final bg?) {
-    p.fill(bg, Path()..addRect(whole), whole, PathFill.norm);
-  }
-  for (final e in slide.elements) {
+    ..clipRect(Offset.zero & deck.size);
+  paintBackdrop(canvas, deck, index, images);
+  final p = ElementPainter(canvas, images, fonts);
+  for (final e in deck.slides[index].elements) {
     p.element(e, pxPerEmu);
   }
   canvas.restore();
 }
 
-class _Painter {
-  _Painter(this.c, this.images, this.fonts);
+/// Draws what lies behind slide [index]: its background, on white.
+void paintBackdrop(Canvas c, Deck deck, int index, SlideImages images) {
+  final whole = Offset.zero & deck.size;
+  c.drawRect(whole, Paint()..color = const Color(0xFFFFFFFF));
+  if (deck.slides[index].background case final bg?) {
+    ElementPainter(
+      c,
+      images,
+      const FontChoice(),
+    ).fill(bg, Path()..addRect(whole), whole, PathFill.norm);
+  }
+}
+
+/// Draws the elements of a slide.
+class ElementPainter {
+  ElementPainter(this.c, this.images, this.fonts);
 
   final Canvas c;
   final SlideImages images;
   final FontChoice fonts;
 
-  /// Draws [e] in the current space, where one unit is [px] device pixels.
-  void element(SlideElement e, double px) {
+  /// Draws [e] in the current space, where one unit is [px] device pixels: all
+  /// of it, or without its text, or only some paragraphs of that ([only]).
+  void element(
+    SlideElement e,
+    double px, {
+    bool shape = true,
+    bool text = true,
+    bool Function(int paragraph)? only,
+  }) {
+    if (shape) _element(e, px);
+    if (!text) return;
+    if (e case ShapeElement(text: final body?)) {
+      final b = e.box;
+      // Text turns with its shape but is never mirrored.
+      c
+        ..save()
+        ..translate(b.center.dx, b.center.dy);
+      final turn = e.rotation + (e.flipV ? 180 : 0);
+      if (turn != 0) c.rotate(turn * math.pi / 180);
+      c.translate(-b.width / 2, -b.height / 2);
+      paintText(c, body, Offset.zero & b.size, px, fonts, only: only);
+      c.restore();
+    }
+  }
+
+  void _element(SlideElement e, double px) {
     final b = e.box;
     c
       ..save()
@@ -71,17 +104,6 @@ class _Painter {
         _missing(label, size, px);
     }
     c.restore();
-    if (e case ShapeElement(text: final text?)) {
-      // Text turns with its shape but is never mirrored.
-      c
-        ..save()
-        ..translate(b.center.dx, b.center.dy);
-      final turn = e.rotation + (e.flipV ? 180 : 0);
-      if (turn != 0) c.rotate(turn * math.pi / 180);
-      c.translate(-b.width / 2, -b.height / 2);
-      paintText(c, text, Offset.zero & size, px, fonts);
-      c.restore();
-    }
   }
 
   void _shape(ShapeElement e, Size size, double px) {

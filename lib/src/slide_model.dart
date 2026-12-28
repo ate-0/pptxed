@@ -2,13 +2,20 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Color, Rect, Size, TextAlign;
 
+import 'slide_timing.dart';
+
 // What is read from a PowerPoint: plain, immutable values (sizes and
 // boxes in EMU, 914400 to the inch), made in a background isolate and sent
 // back whole. Nothing here knows about XML or the canvas.
 
 /// A whole presentation.
 class Deck {
-  const Deck({required this.size, required this.slides, required this.images});
+  const Deck({
+    required this.size,
+    required this.slides,
+    required this.images,
+    this.sounds = const {},
+  });
 
   /// The slide size, in EMU.
   final Size size;
@@ -16,28 +23,51 @@ class Deck {
 
   /// Every picture's bytes, by its part path (shared pictures are kept once).
   final Map<String, Uint8List> images;
+
+  /// Every sound's bytes, by its part path.
+  final Map<String, Uint8List> sounds;
 }
 
 /// One slide, with what its layout and master add behind it.
 class SlideModel {
-  const SlideModel({this.background, required this.elements});
+  const SlideModel({
+    this.background,
+    required this.elements,
+    this.timing,
+    this.transition,
+    this.media = const {},
+  });
 
   final Fill? background;
 
   /// Back to front: master shapes, layout shapes, then the slide's own.
   final List<SlideElement> elements;
+
+  /// Its animations, if it has any.
+  final SlideTiming? timing;
+
+  /// How it takes the place of the slide before.
+  final SlideTransition? transition;
+
+  /// The sounds of its pictures, by the shape's id.
+  final Map<int, SlideMedia> media;
 }
 
 /// Something on a slide, in its [box] (EMU), turned [rotation] degrees
 /// clockwise about the box's centre, then mirrored.
 sealed class SlideElement {
   const SlideElement({
+    this.id,
     required this.box,
     this.rotation = 0,
     this.flipH = false,
     this.flipV = false,
     this.link,
   });
+
+  /// Its number on the slide, which animations call it by (null for what comes
+  /// from the layout or the master).
+  final int? id;
 
   final Rect box;
   final double rotation;
@@ -49,14 +79,22 @@ sealed class SlideElement {
 
 /// What clicking a shape or a piece of text does in a slide show.
 sealed class SlideLink {
-  const SlideLink();
+  const SlideLink({this.sound});
+
+  /// The sound it plays (its key in [Deck.sounds]).
+  final String? sound;
+}
+
+/// A button that only plays its sound.
+class SoundLink extends SlideLink {
+  const SoundLink(String sound) : super(sound: sound);
 }
 
 /// PowerPoint's own jumps.
 enum SlideJump { next, previous, first, last, lastViewed, end }
 
 class JumpLink extends SlideLink {
-  const JumpLink(this.jump);
+  const JumpLink(this.jump, {super.sound});
   final SlideJump jump;
 
   @override
@@ -67,7 +105,7 @@ class JumpLink extends SlideLink {
 
 /// To slide [index] (from 0, among the slides shown).
 class SlideIndexLink extends SlideLink {
-  const SlideIndexLink(this.index);
+  const SlideIndexLink(this.index, {super.sound});
   final int index;
 
   @override
@@ -79,7 +117,7 @@ class SlideIndexLink extends SlideLink {
 
 /// A web page or an e-mail address.
 class WebLink extends SlideLink {
-  const WebLink(this.url);
+  const WebLink(this.url, {super.sound});
   final String url;
 
   @override
@@ -91,6 +129,7 @@ class WebLink extends SlideLink {
 /// A shape: its outline, how it is filled and stroked.
 class ShapeElement extends SlideElement {
   const ShapeElement({
+    super.id,
     required super.box,
     super.rotation,
     super.flipH,
@@ -109,7 +148,8 @@ class ShapeElement extends SlideElement {
   /// The text in the shape, if it has any.
   final TextBody? text;
 
-  ShapeElement withText(TextBody text) => ShapeElement(
+  ShapeElement withText(TextBody? text) => ShapeElement(
+    id: id,
     box: box,
     rotation: rotation,
     flipH: flipH,
@@ -126,6 +166,7 @@ class ShapeElement extends SlideElement {
 /// mapped onto [box].
 class GroupElement extends SlideElement {
   const GroupElement({
+    super.id,
     required super.box,
     super.rotation,
     super.flipH,
@@ -143,6 +184,7 @@ class GroupElement extends SlideElement {
 /// of the picture) and shaped by [geometry] (a rectangle, or an ellipse...).
 class PictureElement extends SlideElement {
   const PictureElement({
+    super.id,
     required super.box,
     super.rotation,
     super.flipH,
@@ -164,6 +206,7 @@ class PictureElement extends SlideElement {
 /// spans several; the cells it covers are not listed.
 class TableElement extends SlideElement {
   const TableElement({
+    super.id,
     required super.box,
     required this.columnsEmu,
     required this.rowsEmu,
@@ -204,7 +247,7 @@ class TableCell {
 /// Something that cannot be drawn (a chart with no picture saved, an embedded
 /// object...): a grey box with [label].
 class MissingElement extends SlideElement {
-  const MissingElement({required super.box, required this.label});
+  const MissingElement({super.id, required super.box, required this.label});
 
   final String label;
 }
@@ -517,6 +560,20 @@ class TextParagraph {
 
   /// The text size of an empty paragraph (its height).
   final double endSizePt;
+
+  TextParagraph withRuns(List<TextRun> runs) => TextParagraph(
+    align: align,
+    level: level,
+    marginLeftEmu: marginLeftEmu,
+    indentEmu: indentEmu,
+    lineSpacing: lineSpacing,
+    spaceBefore: spaceBefore,
+    spaceAfter: spaceAfter,
+    rtl: rtl,
+    bullet: bullet,
+    runs: runs,
+    endSizePt: endSizePt,
+  );
 }
 
 class TextRun {
@@ -548,6 +605,21 @@ class TextRun {
 
   /// What clicking this text does in a slide show.
   final SlideLink? link;
+
+  TextRun restyled({Color? color, bool? bold, bool? italic, bool? underline}) =>
+      TextRun(
+        text: text,
+        sizePt: sizePt,
+        bold: bold ?? this.bold,
+        italic: italic ?? this.italic,
+        underline: underline ?? this.underline,
+        strike: strike,
+        color: color ?? this.color,
+        font: font,
+        complexFont: complexFont,
+        baseline: baseline,
+        link: link,
+      );
 }
 
 /// What starts a paragraph of a list.
