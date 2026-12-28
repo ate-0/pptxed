@@ -52,6 +52,19 @@ void main() {
     expect(p.xml(layout.target), isNotNull);
     expect(p.rels('ppt/slides/missing.xml'), isEmpty);
     expect(p.xml('ppt/nothing.xml'), isNull);
+    // Letters a program did not write as %C3%A1, and a lone percent sign.
+    expect(
+      resolvePart('ppt/slides/', '../media/Cortázar.wav'),
+      'ppt/media/Cortázar.wav',
+    );
+    expect(
+      resolvePart('ppt/slides/', '../media/Cort%C3%A1zar%201.wav'),
+      'ppt/media/Cortázar 1.wav',
+    );
+    expect(
+      resolvePart('ppt/slides/', '../media/100%.png'),
+      'ppt/media/100%.png',
+    );
   });
 
   test('a password-protected PowerPoint says so', () {

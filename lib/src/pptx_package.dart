@@ -138,11 +138,21 @@ String resolvePart(String folder, String target) {
     if (piece == '..') {
       if (out.isNotEmpty) out.removeLast();
     } else {
-      out.add(Uri.decodeComponent(piece));
+      out.add(_unescaped(piece));
     }
   }
   return out.join('/');
 }
+
+/// [name] with `%20` and the like as letters. Not `Uri.decodeComponent`: that
+/// refuses letters like á, which some programs write as they are.
+String _unescaped(String name) => name.replaceAllMapped(
+  RegExp('(?:%[0-9A-Fa-f]{2})+'),
+  (m) => utf8.decode([
+    for (var i = 1; i < m[0]!.length; i += 3)
+      int.parse(m[0]!.substring(i, i + 2), radix: 16),
+  ], allowMalformed: true),
+);
 
 /// The parts of the slides shown, in order (hidden slides left out).
 List<String> slideParts(PptxPackage p) {
