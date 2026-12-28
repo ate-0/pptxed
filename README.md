@@ -61,4 +61,5 @@ Arial...), so lines end where they do in PowerPoint. They are under the SIL Open
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The preset shapes are the ECMA-376 definitions as shipped by [Apache POI](https://poi.apache.org/)
+(Apache License 2.0).
