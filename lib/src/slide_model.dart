@@ -47,7 +47,7 @@ class SlideModel {
   final SlideTiming? timing;
 
   /// How it takes the place of the slide before.
-  final SlideTransition? transition;
+  final SlideChange? transition;
 
   /// The sounds of its pictures, by the shape's id.
   final Map<int, SlideMedia> media;

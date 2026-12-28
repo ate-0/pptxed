@@ -9,7 +9,7 @@ import 'slide_timing.dart';
 void paintTransition(
   Canvas c,
   Rect area,
-  SlideTransition transition,
+  SlideChange transition,
   double share,
   void Function(Canvas) from,
   void Function(Canvas) to,

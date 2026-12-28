@@ -118,8 +118,8 @@ sealed class ShapeChange extends Change {
 }
 
 /// Shows or hides, at once.
-class Visibility extends ShapeChange {
-  const Visibility(super.target, {required this.visible});
+class VisibilityChange extends ShapeChange {
+  const VisibilityChange(super.target, {required this.visible});
   final bool visible;
 }
 
@@ -234,8 +234,8 @@ class SlideMedia {
 }
 
 /// How a slide takes the place of the one before.
-class SlideTransition {
-  const SlideTransition(
+class SlideChange {
+  const SlideChange(
     this.kind, {
     this.direction = '',
     this.option = '',

@@ -338,7 +338,10 @@ class TimingReader {
       return ValueChange(target, animated, [(0, value, null)]);
     }
     return switch (name) {
-      'style.visibility' => Visibility(target, visible: value != 'hidden'),
+      'style.visibility' => VisibilityChange(
+        target,
+        visible: value != 'hidden',
+      ),
       'style.fontweight' => TextStyleChange(target, bold: value == 'bold'),
       'style.fontstyle' => TextStyleChange(target, italic: value == 'italic'),
       'style.textdecorationunderline' => TextStyleChange(
@@ -405,7 +408,7 @@ class TimingReader {
 
   /// A slide's `p:transition`: of the versions a newer PowerPoint wrote, the
   /// first that can be drawn, with the time of the newest.
-  SlideTransition? transition(XmlElement? slide) {
+  SlideChange? transition(XmlElement? slide) {
     final versions = [
       ?child(slide, 'transition'),
       for (final both in childrenNamed(slide, 'AlternateContent'))
@@ -429,7 +432,7 @@ class TimingReader {
     final sound = keepSound(relAttr(child(play, 'snd'), 'embed'));
     final stops = at(first, ['sndAc', 'endSnd']) != null;
     if (effect == null && sound == null && !stops) return null;
-    return SlideTransition(
+    return SlideChange(
       effect?.name.local ?? 'cut',
       direction: attr(effect, split ? 'orient' : 'dir') ?? '',
       option:

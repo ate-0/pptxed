@@ -69,7 +69,7 @@ class SlideStage {
     final seen = <_Part>{};
     for (final step in _steps) {
       _walk(step.root, (change) {
-        if (change is! Visibility) return;
+        if (change is! VisibilityChange) return;
         for (final part in _moving[change.target.shape]?.meant(change) ?? []) {
           if (seen.add(part as _Part)) part.atFirst = !change.visible;
         }
@@ -83,7 +83,8 @@ class SlideStage {
     if (moving == null) return !(_media[e.id]?.hidden ?? false);
     var visible = moving.whole.atFirst;
     for (final (change, _) in applied) {
-      if (change is Visibility && moving.meant(change).contains(moving.whole)) {
+      if (change is VisibilityChange &&
+          moving.meant(change).contains(moving.whole)) {
         visible = change.visible;
       }
     }

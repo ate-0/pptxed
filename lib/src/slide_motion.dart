@@ -63,7 +63,7 @@ class Motion {
   void apply(Applied applied) {
     final (change, share) = applied;
     switch (change) {
-      case Visibility(visible: final v):
+      case VisibilityChange(visible: final v):
         visible = v;
       case ValueChange():
         _value(change, share);

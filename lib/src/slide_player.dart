@@ -42,10 +42,13 @@ class SlidePlayer extends ChangeNotifier {
 
   /// The slide change that is going on: the slide before as a picture, and when
   /// it began.
-  ({SlideTransition by, ui.Image from, double since})? _change;
+  ({SlideChange by, ui.Image from, double since})? _change;
 
-  /// How wide the slide is drawn, in device pixels.
-  double _width = 1280;
+  /// How wide the slide is drawn, in device pixels: as wide as the screen, until
+  /// it is drawn for the first time.
+  double _width =
+      ui.PlatformDispatcher.instance.views.firstOrNull?.physicalSize.width ??
+      1280;
 
   /// A drawing of the slide while nothing moves, so writing on it stays fast.
   ui.Image? _still;
@@ -379,7 +382,7 @@ class SlidePlayer extends ChangeNotifier {
     }
   }
 
-  void _transitionSound(SlideTransition t) {
+  void _transitionSound(SlideChange t) {
     if (t.stopsSound) {
       _effectSound?.stop();
       _effectSound = null;
