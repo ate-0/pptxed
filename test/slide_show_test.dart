@@ -89,7 +89,7 @@ Deck _deck(String shapes, {String after = ''}) => parsePptx(
 const _slide = 2;
 
 /// Writes down what is played.
-class _Heard implements SlideSounds {
+class Heard implements SlideSounds {
   final List<String> log = [];
   final Map<String, VoidCallback?> ends = {};
 
@@ -217,7 +217,7 @@ void main() {
   testWidgets('a click plays the next animation, its sound with it', (
     tester,
   ) async {
-    final heard = _Heard();
+    final heard = Heard();
     final player = SlidePlayer(
       _deck(
         _square(2) + _square(3) + _square(4),
@@ -231,8 +231,11 @@ void main() {
       ),
       sounds: heard,
     )..show(_slide);
-    expect(player.performs(_slide), isTrue);
-    expect(player.performs(0), isFalse);
+    expect(player.performs(0), isTrue);
+    final moving = SlidePlayer(player.deck, onlyMoving: true);
+    expect(moving.performs(_slide), isTrue);
+    expect(moving.performs(0), isFalse);
+    moving.dispose();
     expect(player.steps.value, (next: true, back: false));
     // What an animation brings in is not there yet; the others are.
     expect(await _blue(tester, player, 2), 0);
@@ -271,7 +274,7 @@ void main() {
   testWidgets('coming back to a slide: all played already, in silence', (
     tester,
   ) async {
-    final heard = _Heard();
+    final heard = Heard();
     final player = SlidePlayer(
       _deck(
         _square(2),
@@ -293,7 +296,7 @@ void main() {
   testWidgets('a slide change, its sound, then what starts by itself', (
     tester,
   ) async {
-    final heard = _Heard();
+    final heard = Heard();
     final player = SlidePlayer(
       _deck(
         _square(2) + _square(3),
@@ -344,7 +347,7 @@ void main() {
   testWidgets('buttons: a sound, a sound with a jump, a trigger', (
     tester,
   ) async {
-    final heard = _Heard();
+    final heard = Heard();
     const snd = '<a:snd r:embed="rId20" name="whoosh.wav"/>';
     final player = SlidePlayer(
       _deck(
@@ -399,7 +402,7 @@ void main() {
   testWidgets('music: by itself, paused and on with a tap, over slides', (
     tester,
   ) async {
-    final heard = _Heard();
+    final heard = Heard();
     String node(String more) =>
         '<p:audio><p:cMediaNode vol="80000" numSld="2"$more><p:cTn '
         'repeatCount="indefinite" fill="hold" display="0"><p:stCondLst>'
@@ -458,7 +461,7 @@ void main() {
         .map((s) => s.root.children.single.children.single.children.single)
         .map((n) => n.change!.target!.part);
     expect(targets, [(0, 0), (1, 1), null]);
-    final player = SlidePlayer(deck, sounds: _Heard())..show(_slide);
+    final player = SlidePlayer(deck, sounds: Heard())..show(_slide);
     // The square itself is there from the start, only its text is not.
     expect(await _blue(tester, player, 2), 1);
     player

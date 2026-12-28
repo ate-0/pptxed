@@ -1,0 +1,16 @@
+name: pptxed_example
+description: "Shows a PowerPoint with animations, buttons and sounds."
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pptxed:
+    path: ../
+
+flutter:
+  assets:
+    - assets/show.pptx

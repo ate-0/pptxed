@@ -1,0 +1,64 @@
+# pptxed
+
+Shows PowerPoint files (.pptx) in a Flutter app: slides, animations, slide changes, buttons and sounds. It reads and draws
+the file itself, so it needs no internet and no other app.
+
+![The example: text line by line, shapes that move, a button that shows an answer](doc/show.gif)
+
+pptxed is the PowerPoint reader of [Boarded](https://github.com/heshamhassan12345678-eng/boarded-app), a school whiteboard.
+
+## Use it
+
+```yaml
+dependencies:
+  pptxed:
+    git:
+      url: https://github.com/heshamhassan12345678-eng/pptxed
+      ref: v0.1.0
+```
+
+```dart
+final player = await SlidePlayer.open('/path/to/lesson.pptx');
+
+SlideShowView(player: player, onEnd: () => Navigator.pop(context))
+
+player.dispose(); // when done
+```
+
+A tap, `→`, the space bar or a clicker plays the next animation, then turns the slide. `←` goes back.
+
+To show a slide as a picture instead: `(await SlideDeck.open(path)).renderPage(0, 1920)`.
+To draw the show yourself: `SlidePlayer.paint`, `next`, `back` and `tap`.
+
+The example: `cd example && flutter create . && flutter run`.
+
+On Linux, sounds need GStreamer: `libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev` to build.
+
+## What works
+
+| | |
+|---|---|
+| Slides | Text, lists, pictures, tables, SmartArt, all of PowerPoint's preset shapes, themes, layouts and masters |
+| Animations | Entrance, emphasis, exit and motion paths, on a click or by themselves, for shapes and for single paragraphs |
+| Slide changes | Fade, push, wipe, split, cover, uncover, blinds, checkerboard, circle, wheel, dissolve and more |
+| Buttons | Next, back, first, last, a certain slide, end the show, web links, sounds, and animations a click on a shape starts |
+| Sounds | Of animations, slide changes and buttons; music and recorded voices |
+
+## What does not
+
+- Videos: their picture is shown.
+- Charts: a gray box, unless the file holds a picture of the chart.
+- WordArt effects, shadows and 3-D.
+- 3-D slide changes and Morph: a simpler one is played.
+- Text animated letter by letter comes in at once, and charts and SmartArt animated piece by piece come in whole.
+- Slides do not go on by themselves after a set time.
+- Old `.ppt` files and files with a password.
+
+## Fonts
+
+Fonts the device does not have are drawn with bundled ones of the same width (Carlito for Calibri, Liberation Sans for
+Arial...), so lines end where they do in PowerPoint. They are under the SIL Open Font License (`lib/fonts`).
+
+## License
+
+[MIT](LICENSE)

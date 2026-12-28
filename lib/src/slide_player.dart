@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'slide_change.dart';
+import 'slide_deck.dart';
 import 'slide_images.dart';
 import 'slide_links.dart';
 import 'slide_model.dart';
@@ -24,13 +25,23 @@ class SlidePlayer extends ChangeNotifier {
   SlidePlayer(
     this.deck, {
     this.fonts = const FontChoice(),
+    this.onlyMoving = false,
     SlideSounds? sounds,
     SlideImages? images,
   }) : _sounds = sounds ?? DeviceSounds(),
        _images = images ?? SlideImages();
 
+  /// Reads the PowerPoint at [path], away from the screen's thread. Throws a
+  /// `SlideFileException` when it cannot be shown.
+  static Future<SlidePlayer> open(String path) async =>
+      SlidePlayer((await SlideDeck.open(path)).deck);
+
   final Deck deck;
   final FontChoice fonts;
+
+  /// Slides where nothing moves are left for the app to draw ([performs] is
+  /// false for them).
+  final bool onlyMoving;
   final SlideSounds _sounds;
   final SlideImages _images;
 
@@ -40,9 +51,9 @@ class SlidePlayer extends ChangeNotifier {
   SlideStage? _stage;
   SlideTimeline? _timeline;
 
-  /// The slide change that is going on: the slide before as a picture, and when
-  /// it began.
-  ({SlideChange by, ui.Image from, double since})? _change;
+  /// The slide change that is going on: both slides, each as one picture (cut in
+  /// many drawings, their edges would show), and when it began.
+  ({SlideChange by, ui.Image from, ui.Image to, double since})? _change;
 
   /// How wide the slide is drawn, in device pixels: as wide as the screen, until
   /// it is drawn for the first time.
@@ -60,12 +71,13 @@ class SlidePlayer extends ChangeNotifier {
   /// The slide in front (-1: none yet).
   int get index => _index;
 
-  /// Whether slide [i] needs this player to be drawn: it has animations, or
-  /// comes in with a slide change. Others look the same drawn just once.
+  /// Whether slide [i] is drawn by this player: every one, or with [onlyMoving]
+  /// those that have animations or come in with a slide change.
   bool performs(int i) {
     if (i < 0 || i >= deck.slides.length) return false;
     final slide = deck.slides[i];
-    return slide.timing != null ||
+    return !onlyMoving ||
+        slide.timing != null ||
         slide.transition != null ||
         slide.media.values.any((m) => m.hidden);
   }
@@ -108,7 +120,11 @@ class SlidePlayer extends ChangeNotifier {
           : _pictureOf(from);
       _stage = SlideStage(deck, index, _images, fonts);
       _enter(back: back);
-      if (picture != null) _change = (by: change!, from: picture, since: _now);
+      if (picture != null) {
+        final stage = _stage!;
+        final to = _draw((c) => stage.paint(c, _px, const []));
+        _change = (by: change!, from: picture, to: to, since: _now);
+      }
       if (change != null) _transitionSound(change);
       if (_change == null) _timeline?.begin(_now);
       _go();
@@ -244,8 +260,7 @@ class SlidePlayer extends ChangeNotifier {
         linkAt(slide, at, slop: slop, fonts: fonts, shown: shown) != null;
   }
 
-  /// Draws the slide in [into], [width] device pixels wide. Only for slides
-  /// that [performs] is true for.
+  /// Draws the slide in [into], [width] device pixels wide.
   void paint(ui.Canvas canvas, ui.Rect into, double width) {
     if ((width - _width).abs() > 0.5) {
       _width = width;
@@ -282,7 +297,7 @@ class SlidePlayer extends ChangeNotifier {
           change.by,
           ((_now - change.since) / change.by.duration).clamp(0.0, 1.0),
           (c) => _image(c, change.from, whole),
-          (c) => stage.paint(c, _px, const []),
+          (c) => _image(c, change.to, whole),
         );
       } else {
         stage.paint(canvas, _px, _applied);
@@ -335,9 +350,14 @@ class SlidePlayer extends ChangeNotifier {
 
   /// The slide change is over: what starts by itself does.
   void _endChange() {
-    _change?.from.dispose();
-    _change = null;
+    _dropChange();
     _timeline?.begin(_now);
+  }
+
+  void _dropChange() {
+    _change?.from.dispose();
+    _change?.to.dispose();
+    _change = null;
   }
 
   void _changed() {
@@ -356,8 +376,7 @@ class SlidePlayer extends ChangeNotifier {
 
   void _clear() {
     _ticker.stop();
-    _change?.from.dispose();
-    _change = null;
+    _dropChange();
     _stage?.forget();
     _stage = null;
     _timeline = null;

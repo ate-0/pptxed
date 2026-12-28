@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  test:
+    name: Format, analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test tool example/lib
+      - run: flutter analyze
+      - run: flutter test
+
+  fidelity:
+    name: Slides look like LibreOffice draws them
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: LibreOffice (reference pictures only; never part of the package)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation poppler-utils
+      - run: bash tool/references.sh build/slides-reference
+      - run: flutter test tool/fidelity_test.dart --reporter expanded
+        env:
+          SLIDES_REFERENCE: build/slides-reference
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: slides-fidelity
+          path: |
+            build/slides-reference/*.png
+            build/slides-compare/
+          if-no-files-found: ignore

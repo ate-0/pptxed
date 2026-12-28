@@ -10,6 +10,7 @@ export 'src/slide_links.dart';
 export 'src/slide_model.dart';
 export 'src/slide_painter.dart' show paintSlide;
 export 'src/slide_player.dart';
+export 'src/slide_show_view.dart';
 export 'src/slide_sounds.dart';
 export 'src/slide_text.dart' show FontChoice;
 export 'src/slide_timing.dart';
