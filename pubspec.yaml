@@ -1,0 +1,58 @@
+name: pptxed
+description: "Shows PowerPoint files (.pptx) in a Flutter app: slides, buttons, animations, transitions and sounds."
+version: 0.1.0
+repository: https://github.com/heshamhassan12345678-eng/pptxed
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  archive: ^4.7.1
+  audioplayers: ^6.8.1
+  path_provider: ^2.1.6
+  url_launcher: ^6.3.3
+  xml: ^7.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  # Drawn in place of PowerPoint's fonts, each made to the same widths, so
+  # lines wrap as in PowerPoint (lib/src/slide_text.dart, FontChoice). All under
+  # the SIL Open Font License (lib/fonts/OFL-*.txt).
+  fonts:
+    - family: Carlito
+      fonts:
+        - asset: packages/pptxed/fonts/Carlito-Regular.ttf
+        - asset: packages/pptxed/fonts/Carlito-Bold.ttf
+          weight: 700
+    - family: Liberation Sans
+      fonts:
+        - asset: packages/pptxed/fonts/LiberationSans-Regular.ttf
+        - asset: packages/pptxed/fonts/LiberationSans-Bold.ttf
+          weight: 700
+    - family: Liberation Serif
+      fonts:
+        - asset: packages/pptxed/fonts/LiberationSerif-Regular.ttf
+        - asset: packages/pptxed/fonts/LiberationSerif-Bold.ttf
+          weight: 700
+    - family: Liberation Mono
+      fonts:
+        - asset: packages/pptxed/fonts/LiberationMono-Regular.ttf
+        - asset: packages/pptxed/fonts/LiberationMono-Bold.ttf
+          weight: 700
+    - family: Caladea
+      fonts:
+        - asset: packages/pptxed/fonts/Caladea-Regular.ttf
+        - asset: packages/pptxed/fonts/Caladea-Bold.ttf
+          weight: 700
+    - family: Noto Sans Arabic
+      fonts:
+        - asset: packages/pptxed/fonts/NotoSansArabic-Regular.ttf
+        - asset: packages/pptxed/fonts/NotoSansArabic-Bold.ttf
+          weight: 700

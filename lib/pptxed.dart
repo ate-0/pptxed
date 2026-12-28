@@ -1,0 +1,12 @@
+/// Shows PowerPoint files (.pptx) in a Flutter app.
+library;
+
+export 'src/light_png.dart';
+export 'src/pptx_package.dart' show SlideFileException;
+export 'src/pptx_parser.dart' show parsePptx;
+export 'src/slide_deck.dart';
+export 'src/slide_images.dart';
+export 'src/slide_links.dart';
+export 'src/slide_model.dart';
+export 'src/slide_painter.dart' show paintSlide;
+export 'src/slide_text.dart' show FontChoice;
