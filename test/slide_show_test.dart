@@ -309,7 +309,7 @@ void main() {
             '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
             '<mc:Choice Requires="p14"><p:transition spd="slow" '
             'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" '
-            'p14:dur="1000"><p14:vortex/><p:sndAc><p:stSnd loop="1">'
+            'p14:dur="1000"><p14:notYetKnown/><p:sndAc><p:stSnd loop="1">'
             '<p:snd r:embed="rId20" name="w"/></p:stSnd></p:sndAc></p:transition>'
             '</mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/>'
             '</p:transition></mc:Fallback></mc:AlternateContent>'

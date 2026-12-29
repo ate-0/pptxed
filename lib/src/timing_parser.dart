@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:xml/xml.dart';
 
 import 'ooxml.dart';
+import 'slide_change_3d.dart' show spaceChanges;
 import 'slide_timing.dart';
 import 'theme.dart';
 
@@ -406,6 +407,21 @@ class TimingReader {
     AnimatedValue.opacity => '1',
   };
 
+  /// PowerPoint's name for a slide change, in the file or in its menu.
+  static String _kindOf(XmlElement effect) => switch (effect.name.local) {
+    'prstTrans' => attr(effect, 'prst') ?? '',
+    'prism' => switch ((
+      boolAttr(effect, 'isContent', false),
+      boolAttr(effect, 'isInverted', false),
+    )) {
+      (false, false) => 'cube',
+      (false, true) => 'box',
+      (true, false) => 'rotate',
+      (true, true) => 'orbit',
+    },
+    final name => name,
+  };
+
   /// The versions of a slide's `p:transition` that PowerPoint wrote.
   static List<XmlElement> _transitions(XmlElement? slide) => [
     ?child(slide, 'transition'),
@@ -435,7 +451,7 @@ class TimingReader {
         if (a.name.local == 'dur') duration ??= double.tryParse(a.value);
       }
       effect ??= v.childElements
-          .where((e) => drawnTransitions.contains(e.name.local))
+          .where((e) => drawnTransitions.contains(_kindOf(e)))
           .firstOrNull;
     }
     final first = versions.first;
@@ -445,10 +461,14 @@ class TimingReader {
     final stops = at(first, ['sndAc', 'endSnd']) != null;
     if (effect == null && sound == null && !stops) return null;
     return SlideChange(
-      effect?.name.local ?? 'cut',
-      direction: attr(effect, split ? 'orient' : 'dir') ?? '',
+      effect == null ? 'cut' : _kindOf(effect),
+      direction:
+          attr(effect, split ? 'orient' : 'dir') ??
+          // Those of 2013 go to the left, or the other way round.
+          (boolAttr(effect, 'invX', false) ? 'r' : ''),
       option:
           (split ? attr(effect, 'dir') : attr(effect, 'spokes')) ??
+          attr(effect, 'pattern') ??
           (boolAttr(effect, 'thruBlk', false) ? 'black' : ''),
       duration:
           duration ??
@@ -469,6 +489,6 @@ class TimingReader {
 const drawnTransitions = {
   'fade', 'cut', 'push', 'wipe', 'split', 'cover', 'pull', 'zoom', 'circle', //
   'diamond', 'plus', 'wedge', 'wheel', 'blinds', 'checker', 'comb', 'dissolve',
-  'randomBar', 'strips', 'newsflash', 'random',
-  'pan', 'gallery', 'conveyor', 'doors', 'wheelReverse',
+  'randomBar', 'strips', 'newsflash', 'random', 'pan', 'wheelReverse',
+  'morph', ...spaceChanges,
 };

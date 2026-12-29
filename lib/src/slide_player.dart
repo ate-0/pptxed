@@ -6,10 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'slide_change.dart';
+import 'slide_change_3d.dart' show contentChanges;
 import 'slide_deck.dart';
 import 'slide_images.dart';
 import 'slide_links.dart';
 import 'slide_model.dart';
+import 'slide_morph.dart';
 import 'slide_sounds.dart';
 import 'slide_stage.dart';
 import 'slide_text.dart';
@@ -51,9 +53,8 @@ class SlidePlayer extends ChangeNotifier {
   SlideStage? _stage;
   SlideTimeline? _timeline;
 
-  /// The slide change that is going on: both slides, each as one picture (cut in
-  /// many drawings, their edges would show), and when it began.
-  ({SlideChange by, ui.Image from, ui.Image to, double since})? _change;
+  /// The slide change that is going on, and when it began.
+  _Changing? _change;
 
   /// How wide the slide is drawn, in device pixels: as wide as the screen, until
   /// it is drawn for the first time.
@@ -146,23 +147,14 @@ class SlidePlayer extends ChangeNotifier {
     final change = back || before < 0 ? null : deck.slides[index].transition;
     // The slide before is held as it was left, until this one is ready.
     final held = _stage == null ? null : _pictureOf(before);
+    final left = _applied;
     _clear();
     _still = held;
-    final changes = change != null && change.kind != 'cut';
-    final from = changes && held == null ? before : null;
+    final from = change != null && change.kind != 'cut' ? before : null;
     void enter() {
-      final picture = !changes
-          ? null
-          : from == null
-          ? _still!.clone()
-          : _pictureOf(from);
       _stage = SlideStage(deck, index, _images, fonts);
       _enter(back: back);
-      if (picture != null) {
-        final stage = _stage!;
-        final to = _draw((c) => stage.paint(c, _px, const []));
-        _change = (by: change!, from: picture, to: to, since: _now);
-      }
+      if (from != null) _change = _changing(change!, from, left);
       if (change != null) _transitionSound(change);
       if (_change == null) _begin();
       _go();
@@ -189,6 +181,55 @@ class SlidePlayer extends ChangeNotifier {
     _timeline = timing == null ? null : SlideTimeline(timing, finished: back);
     if (back) _timeline?.sounds(double.infinity); // heard already
     _changed();
+  }
+
+  /// The change [by] from slide [from], as its animations had [left] it.
+  _Changing _changing(SlideChange by, int from, List<Applied> left) {
+    final old = SlideStage(deck, from, _images, fonts), next = _stage!;
+    if (by.kind == 'morph') {
+      final morph = SlideMorph(
+        deck,
+        from: from,
+        to: next.index,
+        seen: old.seen(left),
+        next: next.seen(const []),
+        images: _images,
+        fonts: fonts,
+        px: _px,
+      );
+      return (
+        by: by,
+        since: _now,
+        paint: (c, whole, share) => morph.paint(c, _px, share),
+        dispose: morph.dispose,
+      );
+    }
+    // Each slide as one picture: cut in many drawings, their edges would show.
+    final apart = contentChanges.contains(by.kind);
+    final pictures = [
+      _draw((c) => old.paint(c, _px, left, backdrop: !apart)),
+      _draw((c) => next.paint(c, _px, const [], backdrop: !apart)),
+      if (apart)
+        for (final stage in [old, next])
+          _draw((c) => stage.paint(c, _px, const [], content: false)),
+    ];
+    old.forget();
+    return (
+      by: by,
+      since: _now,
+      paint: (c, whole, share) {
+        if (apart) {
+          _image(c, pictures[2], whole);
+          _image(c, pictures[3], whole, share);
+        }
+        paintTransition(c, whole, by, share, pictures[0], pictures[1]);
+      },
+      dispose: () {
+        for (final picture in pictures) {
+          picture.dispose();
+        }
+      },
+    );
   }
 
   /// Slide [i] as it is now, as a picture.
@@ -329,13 +370,10 @@ class SlidePlayer extends ChangeNotifier {
       final whole = ui.Offset.zero & deck.size * _px;
       canvas.scale(scale);
       if (_change case final change?) {
-        paintTransition(
+        change.paint(
           canvas,
           whole,
-          change.by,
           ((_now - change.since) / change.by.duration).clamp(0.0, 1.0),
-          (c) => _image(c, change.from, whole),
-          (c) => _image(c, change.to, whole),
         );
       } else {
         stage.paint(canvas, _px, _applied);
@@ -344,14 +382,19 @@ class SlidePlayer extends ChangeNotifier {
     canvas.restore();
   }
 
-  static void _image(ui.Canvas c, ui.Image image, ui.Rect into) =>
-      c.drawImageRect(
-        image,
-        ui.Offset.zero &
-            ui.Size(image.width.toDouble(), image.height.toDouble()),
-        into,
-        ui.Paint()..filterQuality = ui.FilterQuality.medium,
-      );
+  static void _image(
+    ui.Canvas c,
+    ui.Image image,
+    ui.Rect into, [
+    double opacity = 1,
+  ]) => c.drawImageRect(
+    image,
+    ui.Offset.zero & ui.Size(image.width.toDouble(), image.height.toDouble()),
+    into,
+    ui.Paint()
+      ..color = ui.Color.fromRGBO(0, 0, 0, opacity)
+      ..filterQuality = ui.FilterQuality.medium,
+  );
 
   /// The pictures again, for the size the slide has now.
   void _sharpen() {
@@ -398,8 +441,7 @@ class SlidePlayer extends ChangeNotifier {
   }
 
   void _dropChange() {
-    _change?.from.dispose();
-    _change?.to.dispose();
+    _change?.dispose();
     _change = null;
   }
 
@@ -529,6 +571,14 @@ class SlidePlayer extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// A slide change as it is played: how it is drawn after a share of its time.
+typedef _Changing = ({
+  SlideChange by,
+  double since,
+  void Function(ui.Canvas c, ui.Rect whole, double share) paint,
+  void Function() dispose,
+});
 
 class _Playing {
   _Playing(this.sound, this.slides);

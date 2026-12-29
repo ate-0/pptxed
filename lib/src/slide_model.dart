@@ -70,6 +70,7 @@ class SlideModel {
 sealed class SlideElement {
   const SlideElement({
     this.id,
+    this.name = '',
     required this.box,
     this.rotation = 0,
     this.flipH = false,
@@ -80,6 +81,10 @@ sealed class SlideElement {
   /// Its number on the slide, which animations call it by (null for what comes
   /// from the layout or the master).
   final int? id;
+
+  /// Its name in PowerPoint's list of objects, by which Morph finds it on the
+  /// next slide.
+  final String name;
 
   final Rect box;
   final double rotation;
@@ -142,6 +147,7 @@ class WebLink extends SlideLink {
 class ShapeElement extends SlideElement {
   const ShapeElement({
     super.id,
+    super.name,
     required super.box,
     super.rotation,
     super.flipH,
@@ -179,6 +185,7 @@ class ShapeElement extends SlideElement {
 class GroupElement extends SlideElement {
   const GroupElement({
     super.id,
+    super.name,
     required super.box,
     super.rotation,
     super.flipH,
@@ -197,6 +204,7 @@ class GroupElement extends SlideElement {
 class PictureElement extends SlideElement {
   const PictureElement({
     super.id,
+    super.name,
     required super.box,
     super.rotation,
     super.flipH,
@@ -219,6 +227,7 @@ class PictureElement extends SlideElement {
 class TableElement extends SlideElement {
   const TableElement({
     super.id,
+    super.name,
     required super.box,
     required this.columnsEmu,
     required this.rowsEmu,
@@ -259,7 +268,12 @@ class TableCell {
 /// Something that cannot be drawn (a chart with no picture saved, an embedded
 /// object...): a grey box with [label].
 class MissingElement extends SlideElement {
-  const MissingElement({super.id, required super.box, required this.label});
+  const MissingElement({
+    super.id,
+    super.name,
+    required super.box,
+    required this.label,
+  });
 
   final String label;
 }

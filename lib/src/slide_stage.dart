@@ -91,10 +91,21 @@ class SlideStage {
     return visible;
   }
 
+  /// What can be seen once [applied] was done, back to front.
+  Iterable<SlideElement> seen(List<Applied> applied) =>
+      deck.slides[index].elements.where((e) => shows(e, applied));
+
   Map<int, SlideMedia> get _media => deck.slides[index].media;
 
-  /// Draws the slide [px] device pixels per EMU, [applied] done to it.
-  void paint(Canvas c, double px, List<Applied> applied) {
+  /// Draws the slide [px] device pixels per EMU, [applied] done to it: all of
+  /// it, or only its [backdrop] or its [content].
+  void paint(
+    Canvas c,
+    double px,
+    List<Applied> applied, {
+    bool backdrop = true,
+    bool content = true,
+  }) {
     if (px != _px) {
       forget();
       _px = px;
@@ -103,11 +114,13 @@ class SlideStage {
     c
       ..save()
       ..scale(px)
-      ..clipRect(whole)
-      ..drawPicture(
+      ..clipRect(whole);
+    if (backdrop) {
+      c.drawPicture(
         _backdrop ??= _record((c) => paintBackdrop(c, deck, index, images)),
       );
-    for (final layer in _layers) {
+    }
+    for (final layer in content ? _layers : const <_Layer>[]) {
       switch (layer) {
         case _Still():
           c.drawPicture(
@@ -224,7 +237,7 @@ class _Still extends _Layer {
 /// [parts] has the shape without text first, and then its text in pieces).
 class _Moving extends _Layer {
   _Moving(this.element, List<AnimationTarget> targets, FontChoice fonts)
-    : whole = _Part(element.box, _areaOf(element, fonts)) {
+    : whole = _Part(element.box, areaOf(element, fonts)) {
     final split = targets.any((t) => t.part != null || t.background);
     final e = element;
     if (!split || e is! ShapeElement) return;
@@ -290,39 +303,38 @@ class _Moving extends _Layer {
           part,
     ];
   }
+}
 
-  /// All that is drawn of [e], with its turn, its outline and text that does
-  /// not fit in it.
-  static Rect _areaOf(SlideElement e, FontChoice fonts) {
-    var own = Offset.zero & e.box.size;
-    var edge = 0.0;
-    if (e is ShapeElement) {
-      edge = (e.outline?.widthEmu ?? 0) * 3;
-      if (e.text case final text?) {
-        for (final b in paragraphBoxes(text, own, fonts)) {
-          own = own.expandToInclude(b);
-        }
+/// All that is drawn of [e], with its turn, its outline and text that does
+/// not fit in it.
+Rect areaOf(SlideElement e, FontChoice fonts) {
+  var own = Offset.zero & e.box.size;
+  var edge = 0.0;
+  if (e is ShapeElement) {
+    edge = (e.outline?.widthEmu ?? 0) * 3;
+    if (e.text case final text?) {
+      for (final b in paragraphBoxes(text, own, fonts)) {
+        own = own.expandToInclude(b);
       }
     }
-    final a = e.rotation * math.pi / 180;
-    final cos = math.cos(a), sin = math.sin(a);
-    final half = e.box.size.center(Offset.zero);
-    Rect? out;
-    for (final corner in [
-      own.topLeft,
-      own.topRight,
-      own.bottomLeft,
-      own.bottomRight,
-    ]) {
-      final p = corner - half;
-      final at =
-          e.box.center +
-          Offset(p.dx * cos - p.dy * sin, p.dx * sin + p.dy * cos);
-      final dot = Rect.fromPoints(at, at);
-      out = out?.expandToInclude(dot) ?? dot;
-    }
-    return out!.inflate(edge);
   }
+  final a = e.rotation * math.pi / 180;
+  final cos = math.cos(a), sin = math.sin(a);
+  final half = e.box.size.center(Offset.zero);
+  Rect? out;
+  for (final corner in [
+    own.topLeft,
+    own.topRight,
+    own.bottomLeft,
+    own.bottomRight,
+  ]) {
+    final p = corner - half;
+    final at =
+        e.box.center + Offset(p.dx * cos - p.dy * sin, p.dx * sin + p.dy * cos);
+    final dot = Rect.fromPoints(at, at);
+    out = out?.expandToInclude(dot) ?? dot;
+  }
+  return out!.inflate(edge);
 }
 
 class _Part {
@@ -365,6 +377,7 @@ SlideElement _restyled(SlideElement e, Motion m) {
   final text = e.text;
   return ShapeElement(
     id: e.id,
+    name: e.name,
     box: e.box,
     rotation: e.rotation,
     flipH: e.flipH,

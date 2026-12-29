@@ -1,19 +1,29 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'slide_change_3d.dart';
 import 'slide_reveal.dart';
 import 'slide_timing.dart';
 
-/// Draws the slide [to] taking the place of [from] (both draw a whole slide in
-/// [area]) after [share] of the time of [transition].
+/// Draws the slide [next] taking the place of [old] (whole slides) in [area]
+/// after [share] of the time of [transition]. Of [contentChanges], they are
+/// what lies on the slides, without the backgrounds.
 void paintTransition(
   Canvas c,
   Rect area,
   SlideChange transition,
   double share,
-  void Function(Canvas) from,
-  void Function(Canvas) to,
+  Image old,
+  Image next,
 ) {
+  void whole(Canvas c, Image image) => c.drawImageRect(
+    image,
+    Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+    area,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  void from(Canvas c) => whole(c, old);
+  void to(Canvas c) => whole(c, next);
   final kind = transition.kind, way = transition.direction;
   final w = area.width, h = area.height;
 
@@ -61,6 +71,11 @@ void paintTransition(
     ..save()
     ..clipRect(area);
   switch (kind) {
+    case _ when spaceChanges.contains(kind):
+      if (!contentChanges.contains(kind)) {
+        c.drawRect(area, Paint()..color = const Color(0xFF000000));
+      }
+      paintInSpace(c, area, transition, share, old, next);
     case 'cut' when transition.option == 'black':
       c.drawRect(area, Paint()..color = const Color(0xFF000000));
       if (share > 0.5) to(c);
@@ -69,7 +84,7 @@ void paintTransition(
     case 'fade' when transition.option == 'black':
       c.drawRect(area, Paint()..color = const Color(0xFF000000));
       share < 0.5 ? faded(from, 1 - share * 2) : faded(to, share * 2 - 1);
-    case 'push' || 'pan' || 'gallery' || 'conveyor':
+    case 'push' || 'pan':
       moved(from, go * eased);
       moved(to, -go * (1 - eased));
     case 'cover':
@@ -90,8 +105,6 @@ void paintTransition(
     case 'split':
       final option = transition.option == 'in' ? 'in' : 'out';
       shown('barn($option${upright ? 'Vertical' : 'Horizontal'})');
-    case 'doors':
-      shown('barn(out${way.startsWith('horz') ? 'Horizontal' : 'Vertical'})');
     case 'zoom':
       shown('box(${way == 'in' ? 'in' : 'out'})');
     case 'circle' || 'diamond' || 'plus':

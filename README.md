@@ -44,7 +44,7 @@ The same player, packed into one web page that needs no internet: `pptxed.show("
 |---|---|
 | Slides | Text, lists, pictures, tables, SmartArt, all of PowerPoint's preset shapes, themes, layouts and masters |
 | Animations | Entrance, emphasis, exit and motion paths, on a click or by themselves, for shapes and for single paragraphs |
-| Slide changes | Fade, push, wipe, split, cover, uncover, blinds, checkerboard, circle, wheel, dissolve and more |
+| Slide changes | Fade, push, wipe, split, cover, uncover, blinds, checkerboard, circle, wheel, dissolve and more; those in 3-D, like cube, doors, page curl, curtains, vortex and origami; Morph |
 | Buttons | Next, back, first, last, a certain slide, end the show, web links, sounds, and animations a click on a shape starts |
 | Timing | Slides that go on by themselves after a set time, and shows that start again at the end |
 | Sounds | Of animations, slide changes and buttons; music and recorded voices |
@@ -54,7 +54,8 @@ The same player, packed into one web page that needs no internet: `pptxed.show("
 - Videos: their picture is shown.
 - Charts: a gray box, unless the file holds a picture of the chart.
 - WordArt effects, shadows and 3-D.
-- 3-D slide changes and Morph: a simpler one is played.
+- Slide changes in 3-D are close to PowerPoint's, not the same to the last detail. Prestige is played as a fade.
+- Morph moves whole shapes: words and letters do not travel on their own, and one shape fades into another instead of bending.
 - Text animated letter by letter comes in at once, and charts and SmartArt animated piece by piece come in whole.
 - Old `.ppt` files and files with a password.
 

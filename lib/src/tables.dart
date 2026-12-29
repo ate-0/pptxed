@@ -19,6 +19,7 @@ TableElement readTable(
   required List<XmlElement> textDefaults,
   required ThemeFonts fonts,
   int? id,
+  String name = '',
 }) {
   final columns = [
     for (final c in childrenNamed(child(tbl, 'tblGrid'), 'gridCol'))
@@ -120,6 +121,7 @@ TableElement readTable(
   }
   return TableElement(
     id: id,
+    name: name,
     box: box,
     columnsEmu: columns,
     rowsEmu: heights,

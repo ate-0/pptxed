@@ -97,6 +97,12 @@ int? idOf(XmlElement shape) {
   return null;
 }
 
+/// The name of a shape in PowerPoint's list of objects.
+String nameOf(XmlElement shape) =>
+    [for (final nv in shape.childElements) ?attr(child(nv, 'cNvPr'), 'name')]
+        .firstOrNull ??
+    '';
+
 /// Where a shape tree comes from; placeholders are drawn only on slides.
 enum _Level { slide, layout, master }
 
@@ -362,6 +368,7 @@ class _TreeReader {
     if (place == null || children.isEmpty) return null;
     return GroupElement(
       id: level == _Level.slide ? idOf(e) : null,
+      name: nameOf(e),
       box: place.box,
       rotation: place.rotation,
       flipH: place.flipH,
@@ -418,6 +425,7 @@ class _TreeReader {
     }
     return ShapeElement(
       id: level == _Level.slide ? idOf(e) : null,
+      name: nameOf(e),
       box: where.box,
       rotation: where.rotation,
       flipH: where.flipH,
@@ -454,6 +462,7 @@ class _TreeReader {
     final props = _props(e);
     return PictureElement(
       id: id,
+      name: nameOf(e),
       box: place.box,
       rotation: place.rotation,
       flipH: place.flipH,
@@ -491,10 +500,11 @@ class _TreeReader {
         textDefaults: [?defaultText],
         fonts: fonts,
         id: id,
+        name: nameOf(e),
       );
     }
     if (uri.endsWith('/diagram')) {
-      return _smartArt(data!, place.box, ctx, owner, id) ??
+      return _smartArt(data!, place.box, ctx, owner, id, nameOf(e)) ??
           MissingElement(id: id, box: place.box, label: 'SmartArt');
     }
     if (uri.endsWith('/chart')) {
@@ -507,7 +517,12 @@ class _TreeReader {
         relAttr(at(pic, ['blipFill', 'blip']), 'embed'),
       );
       if (key != null) {
-        return PictureElement(id: id, box: place.box, image: key);
+        return PictureElement(
+          id: id,
+          name: nameOf(e),
+          box: place.box,
+          image: key,
+        );
       }
       return MissingElement(id: id, box: place.box, label: 'Embedded object');
     }
@@ -522,6 +537,7 @@ class _TreeReader {
     DrawingContext ctx,
     String owner,
     int? id,
+    String name,
   ) {
     final ids = child(data, 'relIds');
     final model = deck.p.target(owner, relAttr(ids, 'dm'));
@@ -547,6 +563,7 @@ class _TreeReader {
     if (children.isEmpty) return null;
     return GroupElement(
       id: id,
+      name: name,
       box: box,
       childBox: Rect.fromLTWH(0, 0, box.width, box.height),
       children: children,

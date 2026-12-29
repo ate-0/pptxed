@@ -58,6 +58,21 @@ void main() {
         final from = index > 0
             ? SlideStage(deck, index - 1, images, const FontChoice())
             : null;
+        ui.Image drawn(void Function(ui.Canvas) draw) {
+          final recorder = ui.PictureRecorder();
+          draw(ui.Canvas(recorder));
+          return recorder.endRecording().toImageSync(
+            width.round(),
+            high.round(),
+          );
+        }
+
+        final old = drawn(
+          (c) => from == null
+              ? c.drawColor(const ui.Color(0xFF305080), ui.BlendMode.src)
+              : from.paint(c, px, const []),
+        );
+        final next = drawn((c) => stage.paint(c, px, const []));
         rows.add([
           for (final s in shares)
             (c) => paintTransition(
@@ -65,13 +80,8 @@ void main() {
               ui.Rect.fromLTWH(0, 0, width, high),
               t,
               s,
-              (c) => from == null
-                  ? c.drawRect(
-                      ui.Rect.fromLTWH(0, 0, width, high),
-                      ui.Paint()..color = const ui.Color(0xFF305080),
-                    )
-                  : from.paint(c, px, const []),
-              (c) => stage.paint(c, px, const []),
+              old,
+              next,
             ),
         ]);
       }
