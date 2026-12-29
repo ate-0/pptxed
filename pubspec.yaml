@@ -1,6 +1,6 @@
 name: pptxed
 description: "Shows PowerPoint files (.pptx) in a Flutter app: slides, buttons, animations, transitions, sounds and videos."
-version: 0.2.0
+version: 0.3.0
 repository: https://github.com/ate-0/pptxed
 
 environment:

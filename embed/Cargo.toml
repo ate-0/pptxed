@@ -1,6 +1,6 @@
 [package]
 name = "pptxed"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Shows PowerPoint files (.pptx) with animations and sounds, offline"
 license = "MIT"

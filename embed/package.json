@@ -1,6 +1,6 @@
 {
   "name": "pptxed",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shows PowerPoint files (.pptx) with animations and sounds, offline",
   "license": "MIT",
   "repository": "github:ate-0/pptxed",

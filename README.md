@@ -14,7 +14,7 @@ dependencies:
   pptxed:
     git:
       url: https://github.com/ate-0/pptxed
-      ref: v0.2.0
+      ref: v0.3.0
 ```
 
 ```dart
