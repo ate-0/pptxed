@@ -33,7 +33,8 @@ jobs:
       - run: |
           cp pptxed.h ../LICENSE target/release
           cd target/release
-          tar -czf "$GITHUB_WORKSPACE/pptxed-${{ matrix.name }}.tar.gz" pptxed.h LICENSE ${{ matrix.files }}
+          # Not -f: on Windows tar takes the D: of the path for another computer.
+          tar -cz pptxed.h LICENSE ${{ matrix.files }} > "$GITHUB_WORKSPACE/pptxed-${{ matrix.name }}.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: pptxed-${{ matrix.name }}
