@@ -90,6 +90,43 @@ class SlidePlayer extends ChangeNotifier {
     back: false,
   ));
 
+  /// Called when the slide in front was there for its time ([SlideModel.after])
+  /// and nothing moves any more: time for the next one. While this is null,
+  /// slides wait for a click; set again, the slide's time starts again.
+  VoidCallback? get onTimeUp => _onTimeUp;
+  VoidCallback? _onTimeUp;
+  set onTimeUp(VoidCallback? value) {
+    _onTimeUp = value;
+    _startClock();
+  }
+
+  Timer? _clock;
+
+  /// The slide's time, shared out evenly over the clicks that nobody makes.
+  double _share = 0;
+
+  void _startClock() {
+    _clock?.cancel();
+    if (_onTimeUp == null || _index < 0 || _waiting || _change != null) return;
+    final after = deck.slides[_index].after;
+    if (after == null) return;
+    _share = after / ((_timeline?.clicksLeft ?? 0) + 1);
+    _wait(_share);
+  }
+
+  void _wait(double milliseconds) => _clock = Timer(
+    Duration(microseconds: (milliseconds * 1000).ceil()),
+    _timeUp,
+  );
+
+  void _timeUp() {
+    final busy = _timeline?.busy(_now) ?? 0;
+    if (busy > 0) return _wait(busy);
+    if (!(_timeline?.hasNext ?? false)) return _onTimeUp?.call();
+    next();
+    _wait(_share);
+  }
+
   double get _px => _width / deck.size.width;
 
   /// Brings slide [index] to the front. Coming [back] to it, it is as it was
@@ -102,6 +139,7 @@ class SlidePlayer extends ChangeNotifier {
     if (!performs(index)) {
       _clear();
       _enter(back: back);
+      _startClock();
       _prefetch();
       return;
     }
@@ -126,7 +164,7 @@ class SlidePlayer extends ChangeNotifier {
         _change = (by: change!, from: picture, to: to, since: _now);
       }
       if (change != null) _transitionSound(change);
-      if (_change == null) _timeline?.begin(_now);
+      if (_change == null) _begin();
       _go();
       _prefetch();
     }
@@ -351,7 +389,12 @@ class SlidePlayer extends ChangeNotifier {
   /// The slide change is over: what starts by itself does.
   void _endChange() {
     _dropChange();
+    _begin();
+  }
+
+  void _begin() {
     _timeline?.begin(_now);
+    _startClock();
   }
 
   void _dropChange() {
@@ -375,6 +418,7 @@ class SlidePlayer extends ChangeNotifier {
   }
 
   void _clear() {
+    _clock?.cancel();
     _ticker.stop();
     _dropChange();
     _stage?.forget();

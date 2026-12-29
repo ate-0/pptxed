@@ -28,6 +28,9 @@ Deck parsePptx(Uint8List bytes) {
     slides: [for (final part in parts) reader.slide(part)],
     images: reader.images,
     sounds: reader.sounds,
+    loops:
+        boolAttr(reader.show, 'loop', false) ||
+        child(reader.show, 'kiosk') != null,
   );
 }
 
@@ -128,6 +131,12 @@ class _DeckReader {
     }
     return null;
   }
+
+  /// How the show runs (`p:showPr`).
+  late final XmlElement? show = child(
+    root(related(p.presentationPart, 'presProps')),
+    'showPr',
+  );
 
   XmlElement? root(String? part) =>
       part == null ? null : p.xml(part)?.rootElement;
@@ -233,10 +242,13 @@ class _DeckReader {
       keepSound: (rel) => keepSound(part, rel),
     );
     final timing = times.read(slide);
+    final (:after, :onClick) = times.advance(slide);
     return SlideModel(
       background: background,
       timing: timing,
       transition: times.transition(slide),
+      after: boolAttr(show, 'useTimings', true) ? after : null,
+      onClick: onClick,
       media: media(at(slide, ['cSld', 'spTree']), part, times.media),
       elements: [
         if (showMaster &&

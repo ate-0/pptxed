@@ -66,7 +66,11 @@ String _whoosh =
     '</p:subTnLst>';
 
 /// `text.pptx` with these shapes and animations on its third slide.
-Deck _deck(String shapes, {String after = ''}) => parsePptx(
+Deck _deck(
+  String shapes, {
+  String after = '',
+  Map<String, String> parts = const {},
+}) => parsePptx(
   edited(
     bytes('text'),
     parts: {
@@ -82,6 +86,7 @@ Deck _deck(String shapes, {String after = ''}) => parsePptx(
           '</Relationships>',
       'ppt/media/whoosh.wav': 'RIFF whoosh',
       'ppt/media/music.m4a': 'music',
+      ...parts,
     },
   ),
 );
@@ -342,6 +347,87 @@ void main() {
     await _wait(tester, 300);
     expect(await _blue(tester, player, 2), 1);
     player.dispose();
+  });
+
+  test('when a slide goes on by itself, as the file says', () {
+    const never = '<p:transition advClick="0"/>';
+    const timed = '<p:transition advTm="4000"><p:fade/></p:transition>';
+    Deck deck(String transition, [String show = '']) => _deck(
+      _square(2),
+      after: transition,
+      parts: {
+        if (show.isNotEmpty)
+          'ppt/presProps.xml': '<p:presentationPr $ns>$show</p:presentationPr>',
+      },
+    );
+    ({double? after, bool onClick, bool loops}) read(Deck d) => (
+      after: d.slides[_slide].after,
+      onClick: d.slides[_slide].onClick,
+      loops: d.loops,
+    );
+
+    expect(read(deck('')), (after: null, onClick: true, loops: false));
+    expect(read(deck(timed)), (after: 4000, onClick: true, loops: false));
+    expect(read(deck(never)), (after: null, onClick: false, loops: false));
+    expect(deck(never).slides[_slide].transition, isNull);
+    expect(read(deck(timed, '<p:showPr loop="1"/>')), (
+      after: 4000,
+      onClick: true,
+      loops: true,
+    ));
+    expect(read(deck(timed, '<p:showPr useTimings="0"/>')).after, isNull);
+    expect(read(deck(timed, '<p:showPr><p:kiosk/></p:showPr>')).loops, isTrue);
+  });
+
+  testWidgets('the time of a slide: clicks nobody makes, then on', (
+    tester,
+  ) async {
+    var up = 0;
+    final player = SlidePlayer(
+      _deck(
+        _square(2) + _square(3),
+        after:
+            '<p:transition advTm="3000"/>'
+            '${_timing(_step(_show(2)) + _step(_show(3) + _fade(3, 2500)))}',
+      ),
+      sounds: Heard(),
+    )..onTimeUp = () => up++;
+    Future<void> seconds(double s) async {
+      for (var i = 0; i < s * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    player.show(_slide);
+    await _blue(tester, player, 2); // its pictures are there
+    await seconds(1.5); // the first click, after a third of the time
+    expect(
+      (await _blue(tester, player, 2), player.steps.value.next),
+      (1, true),
+    );
+    await seconds(1); // the second one: 2.5 seconds long
+    expect(player.steps.value.next, isFalse);
+    await seconds(1);
+    expect(up, 0); // it still moves
+    await seconds(1.5); // the movement comes to its end first
+    expect((await _blue(tester, player, 3), up), (1, 1));
+
+    // Nobody listens: it waits for a click, until someone listens again.
+    player
+      ..show(0)
+      ..show(_slide)
+      ..onTimeUp = null;
+    await seconds(10);
+    expect((player.steps.value.next, up), (true, 1));
+    player
+      ..next()
+      ..next()
+      ..onTimeUp = () => up++;
+    await seconds(4);
+    expect(up, 2);
+    player.dispose();
+    await seconds(10);
+    expect(up, 2);
   });
 
   testWidgets('buttons: a sound, a sound with a jump, a trigger', (

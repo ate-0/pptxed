@@ -31,6 +31,15 @@ class SlideTimeline {
   /// Whether a click has something left to play.
   bool get hasNext => _next < timing.steps.length;
 
+  /// How many clicks have something to play.
+  int get clicksLeft => timing.steps.length - _next;
+
+  /// How long what was started still moves (loops: once through).
+  double busy(double now) => _started.fold(
+    0,
+    (longest, s) => math.max(longest, s.start + s.settled - now),
+  );
+
   /// Whether a step was played by a click, which [back] takes away.
   bool get hasBack => _next > 0 && !timing.steps[_next - 1].auto;
 

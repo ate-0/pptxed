@@ -406,14 +406,26 @@ class TimingReader {
     AnimatedValue.opacity => '1',
   };
 
+  /// The versions of a slide's `p:transition` that PowerPoint wrote.
+  static List<XmlElement> _transitions(XmlElement? slide) => [
+    ?child(slide, 'transition'),
+    for (final both in childrenNamed(slide, 'AlternateContent'))
+      for (final version in both.childElements) ?child(version, 'transition'),
+  ];
+
+  /// What brings the next slide: time (milliseconds), a click, both or none.
+  ({double? after, bool onClick}) advance(XmlElement? slide) {
+    final first = _transitions(slide).firstOrNull;
+    return (
+      after: double.tryParse(attr(first, 'advTm') ?? ''),
+      onClick: boolAttr(first, 'advClick', true),
+    );
+  }
+
   /// A slide's `p:transition`: of the versions a newer PowerPoint wrote, the
   /// first that can be drawn, with the time of the newest.
   SlideChange? transition(XmlElement? slide) {
-    final versions = [
-      ?child(slide, 'transition'),
-      for (final both in childrenNamed(slide, 'AlternateContent'))
-        for (final version in both.childElements) ?child(version, 'transition'),
-    ];
+    final versions = _transitions(slide);
     if (versions.isEmpty) return null;
     double? duration;
     XmlElement? effect;

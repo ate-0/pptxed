@@ -46,6 +46,7 @@ The same player, packed into one web page that needs no internet: `pptxed.show("
 | Animations | Entrance, emphasis, exit and motion paths, on a click or by themselves, for shapes and for single paragraphs |
 | Slide changes | Fade, push, wipe, split, cover, uncover, blinds, checkerboard, circle, wheel, dissolve and more |
 | Buttons | Next, back, first, last, a certain slide, end the show, web links, sounds, and animations a click on a shape starts |
+| Timing | Slides that go on by themselves after a set time, and shows that start again at the end |
 | Sounds | Of animations, slide changes and buttons; music and recorded voices |
 
 ## What does not
@@ -55,7 +56,6 @@ The same player, packed into one web page that needs no internet: `pptxed.show("
 - WordArt effects, shadows and 3-D.
 - 3-D slide changes and Morph: a simpler one is played.
 - Text animated letter by letter comes in at once, and charts and SmartArt animated piece by piece come in whole.
-- Slides do not go on by themselves after a set time.
 - Old `.ppt` files and files with a password.
 
 ## Fonts

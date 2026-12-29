@@ -15,6 +15,7 @@ class Deck {
     required this.slides,
     required this.images,
     this.sounds = const {},
+    this.loops = false,
   });
 
   /// The slide size, in EMU.
@@ -26,6 +27,9 @@ class Deck {
 
   /// Every sound's bytes, by its part path.
   final Map<String, Uint8List> sounds;
+
+  /// After the last slide the first one comes again, until someone stops it.
+  final bool loops;
 }
 
 /// One slide, with what its layout and master add behind it.
@@ -35,6 +39,8 @@ class SlideModel {
     required this.elements,
     this.timing,
     this.transition,
+    this.after,
+    this.onClick = true,
     this.media = const {},
   });
 
@@ -48,6 +54,12 @@ class SlideModel {
 
   /// How it takes the place of the slide before.
   final SlideChange? transition;
+
+  /// After how many milliseconds the next slide comes by itself (null: never).
+  final double? after;
+
+  /// Whether a click brings the next slide. Without it, buttons do.
+  final bool onClick;
 
   /// The sounds of its pictures, by the shape's id.
   final Map<int, SlideMedia> media;

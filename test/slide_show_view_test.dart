@@ -78,4 +78,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     player.dispose();
   });
+
+  testWidgets('slides go on by themselves, over and over', (tester) async {
+    const empty = SlideModel(elements: [], after: 1000);
+    const waits = SlideModel(elements: [], after: 1000, onClick: false);
+    SlidePlayer playerOf({required bool loops}) => SlidePlayer(
+      Deck(
+        size: const Size(9144000, 5143500),
+        slides: const [empty, waits],
+        images: const {},
+        loops: loops,
+      ),
+      sounds: Heard(),
+    );
+    var ended = 0;
+    Future<void> show(SlidePlayer player) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SlideShowView(player: player, onEnd: () => ended++),
+      ),
+    );
+    const second = Duration(milliseconds: 1010);
+
+    final once = playerOf(loops: false);
+    await show(once);
+    await tester.pump(second);
+    expect(once.index, 1);
+    await tester.pump(second);
+    expect((once.index, ended), (1, 1));
+
+    final again = playerOf(loops: true);
+    await show(again);
+    await tester.pump(second);
+    expect(again.index, 1);
+    await tester.tapAt(const Offset(400, 300)); // "On mouse click" is off
+    expect(again.index, 1);
+    await tester.pump(second);
+    expect((again.index, ended), (0, 1));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    expect((again.index, ended), (0, 1)); // on from the last one: the first
+
+    // Out of sight it stands still.
+    for (final state in ['inactive', 'hidden', 'paused']) {
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.values.byName(state),
+      );
+    }
+    await tester.pump(second * 3);
+    expect(again.index, 0);
+    for (final state in ['hidden', 'inactive', 'resumed']) {
+      tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.values.byName(state),
+      );
+    }
+    await tester.pump(second);
+    expect(again.index, 1);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(second * 3);
+    expect(again.index, 1);
+    once.dispose();
+    again.dispose();
+  });
 }

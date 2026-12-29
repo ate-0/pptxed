@@ -37,14 +37,22 @@ class SlideShowViewState extends State<SlideShowView> {
 
   SlidePlayer get _player => widget.player;
 
-  /// Out of sight, there is silence.
+  /// Out of sight, there is silence, and the slides wait.
   late final AppLifecycleListener _outOfSight = AppLifecycleListener(
-    onPause: () => _player.stopSounds(),
+    onPause: () {
+      _player
+        ..stopSounds()
+        ..onTimeUp = null;
+    },
+    onRestart: () => _player.onTimeUp = _timeUp,
   );
+
+  void _timeUp() => goTo(_player.index + 1);
 
   @override
   void dispose() {
     _outOfSight.dispose();
+    _player.onTimeUp = null;
     super.dispose();
   }
 
@@ -53,19 +61,25 @@ class SlideShowViewState extends State<SlideShowView> {
     super.initState();
     _outOfSight;
     if (_player.index < 0) _player.show(0);
+    _player.onTimeUp = _timeUp;
   }
 
   @override
   void didUpdateWidget(SlideShowView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.player == _player) return;
+    oldWidget.player.onTimeUp = null;
     _lastViewed = null;
     if (_player.index < 0) _player.show(0);
+    _player.onTimeUp = _timeUp;
   }
 
   /// Brings slide [index] (from 0) to the front; after the last one the show ends.
   void goTo(int index, {bool back = false}) {
-    if (index >= _player.deck.slides.length) return widget.onEnd?.call();
+    if (index >= _player.deck.slides.length) {
+      if (!_player.deck.loops) return widget.onEnd?.call();
+      index = 0;
+    }
     final before = _player.index;
     _player.show(index, back: back);
     if (_player.index != before) _lastViewed = before;
@@ -148,7 +162,10 @@ class SlideShowViewState extends State<SlideShowView> {
                   slop: 8 * size.width / box.maxWidth,
                 );
                 if (link != null) _follow(link);
-                if (!used) next();
+                if (used || _player.next()) return;
+                if (_player.deck.slides[_player.index].onClick) {
+                  goTo(_player.index + 1);
+                }
               },
               child: RepaintBoundary(
                 child: CustomPaint(

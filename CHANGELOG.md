@@ -1,6 +1,7 @@
 ## 0.2.0 (not published yet)
 
 - Shapes filled with the slide's background show it. They were white, and so was the white text on them.
+- Slides go on by themselves after the time set in PowerPoint, and a show can start again at the end.
 - For Python, Rust, C and JavaScript apps too, offline: `embed`.
 - `SlideShowViewState` has `next`, `back` and `goTo`, for buttons of your own. Sounds play in browsers.
 
