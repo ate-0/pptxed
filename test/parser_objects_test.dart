@@ -202,4 +202,27 @@ void main() {
     expect(marked.box, Offset.zero & deck.size);
     expect(deck.slides[0].elements, isNotEmpty);
   });
+
+  test("a shape filled with the slide's background (useBgFill)", () {
+    String shape(String fill) =>
+        '<p:sp useBgFill="1"><p:nvSpPr><p:cNvPr id="4" name="Box"/><p:cNvSpPr/>'
+        '<p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/>'
+        '<a:ext cx="914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"/>'
+        '$fill</p:spPr><p:style><a:fillRef idx="1"><a:srgbClr val="FFFFFF"/>'
+        '</a:fillRef></p:style></p:sp>';
+    const red = '<a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>';
+    final both = slide(shape('') + shape(red)).replaceFirst(
+      '<p:spTree>',
+      '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="003366"/></a:solidFill>'
+          '</p:bgPr></p:bg><p:spTree>',
+    );
+    final deck = parsePptx(
+      edited(bytes('pictures'), parts: {'ppt/slides/slide1.xml': both}),
+    );
+    final [window, own] = deck.slides.first.elements.cast<ShapeElement>();
+    final fill = window.fill as BackgroundFill;
+    expect((fill.background as SolidFill).color.toARGB32(), 0xFF003366);
+    expect(fill.slide, deck.size);
+    expect(own.fill, isA<SolidFill>(), reason: 'its own fill comes first');
+  });
 }

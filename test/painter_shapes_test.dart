@@ -41,6 +41,51 @@ void main() {
     expect(near(d.at(100, 100), 0xFF003366), isTrue);
   });
 
+  test(
+    "filled with the slide's background, a shape is a window to it",
+    () async {
+      const across = GradientFill([
+        (0, ui.Color(0xFFFF0000)),
+        (1, ui.Color(0xFF0000FF)),
+      ]);
+      const whole = ui.Rect.fromLTWH(0, 0, 2 * inch, 2 * inch);
+      const window = BackgroundFill(across, ui.Size(2 * inch, 2 * inch));
+      final bare = await draw(one([], background: across));
+      final d = await draw(
+        one([
+          box(whole, fill: const SolidFill(ui.Color(0xFFFFFFFF))),
+          // Turned and mirrored, and one in a group drawn half as big.
+          box(
+            const ui.Rect.fromLTWH(
+              0.1 * inch,
+              0.1 * inch,
+              0.8 * inch,
+              0.4 * inch,
+            ),
+            fill: window,
+            rotation: 90,
+            flipH: true,
+          ),
+          GroupElement(
+            box: const ui.Rect.fromLTWH(inch, inch, inch, inch),
+            childBox: whole,
+            children: [
+              box(const ui.Rect.fromLTWH(inch, 0, inch, inch), fill: window),
+            ],
+          ),
+        ], background: across),
+      );
+      expect(near(d.at(100, 50), 0xFFFFFFFF), isTrue, reason: 'beside them');
+      for (final (x, y) in [(50.0, 10.0), (35.0, 50.0), (160.0, 110.0)]) {
+        expect(
+          near(d.at(x, y), bare.at(x, y).toARGB32()),
+          isTrue,
+          reason: 'at $x, $y',
+        );
+      }
+    },
+  );
+
   test('turned 90°, a wide box stands up', () async {
     // 1.6 x 0.4 inch in the middle, turned a quarter.
     final r = ui.Rect.fromCenter(

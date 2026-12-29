@@ -366,6 +366,15 @@ class NoFill extends Fill {
   const NoFill();
 }
 
+/// The slide's own background, as if the shape were a window to it
+/// (`useBgFill`). [background] fills a whole [slide]; null: it is white.
+class BackgroundFill extends Fill {
+  const BackgroundFill(this.background, this.slide);
+
+  final Fill? background;
+  final Size slide;
+}
+
 class SolidFill extends Fill {
   const SolidFill(this.color);
   final Color color;

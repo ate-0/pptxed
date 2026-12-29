@@ -221,6 +221,7 @@ class _DeckReader {
 
     final tree = _TreeReader(
       this,
+      background: background,
       layout: layout,
       master: master,
       fonts: ThemeFonts.of(theme),
@@ -270,6 +271,7 @@ class _DeckReader {
 class _TreeReader {
   _TreeReader(
     this.deck, {
+    required this.background,
     required this.layout,
     required this.master,
     required this.fonts,
@@ -277,6 +279,9 @@ class _TreeReader {
   });
 
   final _DeckReader deck;
+
+  /// The slide's.
+  final Fill? background;
   final XmlElement? layout, master;
   final ThemeFonts fonts;
 
@@ -366,8 +371,12 @@ class _TreeReader {
     final where = place.first;
     final style = chain.map((s) => child(s, 'style')).nonNulls.firstOrNull;
     Fill? fill;
-    for (final p in props) {
-      fill = readFill(p, ctx);
+    for (final (i, p) in props.indexed) {
+      fill =
+          readFill(p, ctx) ??
+          (boolAttr(chain[i], 'useBgFill', false)
+              ? BackgroundFill(background, deck.size)
+              : null);
       if (fill != null) break;
     }
     var outline = refOutline(child(style, 'lnRef'), ctx);

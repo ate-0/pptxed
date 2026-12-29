@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/rendering.dart' show Matrix4;
+
 import 'preset_geometry.dart';
 import 'slide_images.dart';
 import 'slide_model.dart';
@@ -41,11 +43,15 @@ void paintBackdrop(Canvas c, Deck deck, int index, SlideImages images) {
   }
 }
 
-/// Draws the elements of a slide.
+/// Draws the elements of a slide. Made while [c] is in the slide's own space.
 class ElementPainter {
-  ElementPainter(this.c, this.images, this.fonts);
+  ElementPainter(this.c, this.images, this.fonts)
+    : _slide = Matrix4.fromFloat64List(c.getTransform());
 
   final Canvas c;
+
+  /// From the slide's space to the canvas's.
+  final Matrix4 _slide;
   final SlideImages images;
   final FontChoice fonts;
 
@@ -230,6 +236,20 @@ class ElementPainter {
     switch (f) {
       case NoFill():
         return;
+      case BackgroundFill(:final background, :final slide):
+        final toHere = Matrix4.fromFloat64List(c.getTransform());
+        if (toHere.invert() == 0) return; // too flat to be seen
+        toHere.multiply(_slide);
+        final whole = Offset.zero & slide;
+        c
+          ..save()
+          ..clipPath(path)
+          ..transform(toHere.storage)
+          ..drawRect(whole, Paint()..color = const Color(0xFFFFFFFF));
+        if (background != null) {
+          fill(background, Path()..addRect(whole), whole, PathFill.norm);
+        }
+        c.restore();
       case SolidFill(:final color):
         c.drawPath(path, Paint()..color = _shade(color, mode));
       case GradientFill(:final stops, :final angle, :final radial):
@@ -277,7 +297,7 @@ class ElementPainter {
       SolidFill(:final color) => color,
       GradientFill(:final stops) => stops.first.$2,
       PictureFill() => const Color(0xFF808080),
-      NoFill() => null,
+      NoFill() || BackgroundFill() => null,
     };
     if (colour == null) return;
     final width = math.max(o.widthEmu, 1 / px);

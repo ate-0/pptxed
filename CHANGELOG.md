@@ -1,3 +1,7 @@
+## 0.2.0 (not published yet)
+
+- Shapes filled with the slide's background show it. They were white, and so was the white text on them.
+
 ## 0.1.0
 
 First version: slides, animations, slide changes, buttons and sounds.
