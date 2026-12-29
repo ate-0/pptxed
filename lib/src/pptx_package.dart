@@ -75,6 +75,9 @@ class PptxPackage {
     return p;
   }
 
+  /// Whether the file has [part].
+  bool has(String part) => _zip.findFile(part)?.isFile ?? false;
+
   /// The bytes of [part], or null when it is missing or broken.
   Uint8List? bytes(String part) {
     final file = _zip.findFile(part);

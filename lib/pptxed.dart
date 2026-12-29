@@ -14,3 +14,5 @@ export 'src/slide_show_view.dart';
 export 'src/slide_sounds.dart';
 export 'src/slide_text.dart' show FontChoice;
 export 'src/slide_timing.dart';
+export 'src/slide_video_layer.dart';
+export 'src/slide_videos.dart';

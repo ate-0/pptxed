@@ -45,7 +45,7 @@ void paintBackdrop(Canvas c, Deck deck, int index, SlideImages images) {
 
 /// Draws the elements of a slide. Made while [c] is in the slide's own space.
 class ElementPainter {
-  ElementPainter(this.c, this.images, this.fonts)
+  ElementPainter(this.c, this.images, this.fonts, {this.open = false})
     : _slide = Matrix4.fromFloat64List(c.getTransform());
 
   final Canvas c;
@@ -54,6 +54,9 @@ class ElementPainter {
   final Matrix4 _slide;
   final SlideImages images;
   final FontChoice fonts;
+
+  /// A picture is not drawn, but its place left open, for its video.
+  final bool open;
 
   /// Draws [e] in the current space, where one unit is [px] device pixels: all
   /// of it, or without its text, or only some paragraphs of that ([only]).
@@ -107,7 +110,9 @@ class ElementPainter {
       case TableElement():
         _table(e, px);
       case MissingElement(:final label):
-        _missing(label, size, px);
+        open
+            ? c.drawRect(Offset.zero & size, _nothing)
+            : _missing(label, size, px);
     }
     c.restore();
   }
@@ -189,10 +194,14 @@ class ElementPainter {
     }
   }
 
+  static final _nothing = Paint()..blendMode = BlendMode.clear;
+
   void _picture(PictureElement e, Size size, double px) {
     final rect = Offset.zero & size;
     final image = images.of(e.image);
-    if (image != null) {
+    if (open) {
+      c.drawPath(geometryPath(e.geometry, size), _nothing);
+    } else if (image != null) {
       c
         ..save()
         ..clipPath(geometryPath(e.geometry, size));

@@ -56,6 +56,24 @@ class Motion {
       growY == 1 &&
       reveals.isEmpty;
 
+  /// Whether it lies where it lies on the slide, all of it to be seen: also
+  /// after an animation that brought it there.
+  bool get home {
+    bool near(double? now, double own) =>
+        now == null || (now - own).abs() < 1e-4;
+    return opacity == 1 &&
+        reveals.isEmpty &&
+        near(x, _own['ppt_x']!) &&
+        near(y, _own['ppt_y']!) &&
+        near(width, _own['ppt_w']!) &&
+        near(height, _own['ppt_h']!) &&
+        near(turn % 360, 0) &&
+        near(lean, 0) &&
+        near(moved.distance, 0) &&
+        near(growX, 1) &&
+        near(growY, 1);
+  }
+
   /// Whether its colours or its letters differ.
   bool get restyled =>
       colours.isNotEmpty || bold != null || italic != null || underline != null;

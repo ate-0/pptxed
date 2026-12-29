@@ -8,6 +8,14 @@ import 'slide_change_3d.dart' show spaceChanges;
 import 'slide_timing.dart';
 import 'theme.dart';
 
+/// A shape's sound or video, played as the slide's timing says.
+typedef MediaOf = SlideMedia Function(
+  String file, {
+  bool video,
+  double start,
+  double cut,
+});
+
 /// Reads a slide's `p:timing`: its animations, and how its sounds play.
 class TimingReader {
   TimingReader({required this.colours, required this.keepSound});
@@ -17,8 +25,8 @@ class TimingReader {
   /// Keeps the sound [rel] of the slide; its key, or null.
   final String? Function(String? rel) keepSound;
 
-  /// How each shape's sound plays, by the shape's id.
-  final Map<int, SlideMedia Function(String sound)> media = {};
+  /// How each shape's sound or video plays, by the shape's id.
+  final Map<int, MediaOf> media = {};
 
   SlideTiming? read(XmlElement? slide) {
     final timing = _either(slide, 'timing');
@@ -171,12 +179,20 @@ class TimingReader {
       final loops = attr(cTn, 'repeatCount') == 'indefinite';
       final hidden = !boolAttr(e, 'showWhenStopped', true);
       final slides = intAttr(e, 'numSld', 1);
-      media[shape] = (sound) => SlideMedia(
-        sound,
+      final fills = boolAttr(e.parentElement, 'fullScrn', false);
+      final rewinds = attr(cTn, 'fill') == 'remove';
+      media[shape] = (file, {video = false, start = 0, cut = 0}) => SlideMedia(
+        file,
         volume: loud,
         loops: loops,
         hidden: hidden,
-        slides: slides,
+        // A video is over when its slide leaves.
+        slides: video ? 1 : slides,
+        video: video,
+        start: start,
+        cut: cut,
+        fills: fills,
+        rewinds: rewinds,
       );
     }
     return null;

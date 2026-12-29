@@ -1,3 +1,9 @@
+## 0.3.0
+
+- Videos play, with the device's own player: with a click, by themselves or in an animation; trimmed, cropped, over and
+  over, or on the whole slide. `SlideVideoLayer` is for apps that draw the show themselves.
+- `parsePptx` takes the `path` of the file, so that its videos stay in it until they are needed.
+
 ## 0.2.0
 
 - Shapes filled with the slide's background show it. They were white, and so was the white text on them.

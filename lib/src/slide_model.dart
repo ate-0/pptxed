@@ -15,6 +15,8 @@ class Deck {
     required this.slides,
     required this.images,
     this.sounds = const {},
+    this.videos = const {},
+    this.path,
     this.loops = false,
   });
 
@@ -27,6 +29,13 @@ class Deck {
 
   /// Every sound's bytes, by its part path.
   final Map<String, Uint8List> sounds;
+
+  /// Every video's bytes, by its part path; empty when there is a [path].
+  final Map<String, Uint8List> videos;
+
+  /// The file this was read from: its videos are taken out of it when they are
+  /// needed, so big ones do not fill the memory.
+  final String? path;
 
   /// After the last slide the first one comes again, until someone stops it.
   final bool loops;
@@ -61,7 +70,7 @@ class SlideModel {
   /// Whether a click brings the next slide. Without it, buttons do.
   final bool onClick;
 
-  /// The sounds of its pictures, by the shape's id.
+  /// The sounds and videos of its pictures, by the shape's id.
   final Map<int, SlideMedia> media;
 }
 

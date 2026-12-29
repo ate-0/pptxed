@@ -17,17 +17,21 @@ import 'timing_parser.dart';
 /// Reads a whole PowerPoint into the slide model. Pure Dart: it runs in
 /// a background isolate. Throws a [SlideFileException] for files that are not
 /// PowerPoints; anything inside that cannot be read is left out or marked.
-Deck parsePptx(Uint8List bytes) {
+///
+/// With the [path] of the file, its videos stay in it until they are played.
+Deck parsePptx(Uint8List bytes, {String? path}) {
   final p = PptxPackage.read(bytes);
   final parts = slideParts(p);
   final reader = _DeckReader(p, {
     for (final (i, part) in parts.indexed) part: i,
-  });
+  }, keepsVideos: path == null);
   return Deck(
     size: slideSizeEmu(p),
     slides: [for (final part in parts) reader.slide(part)],
     images: reader.images,
     sounds: reader.sounds,
+    videos: reader.videos,
+    path: path,
     loops:
         boolAttr(reader.show, 'loop', false) ||
         child(reader.show, 'kiosk') != null,
@@ -50,7 +54,8 @@ SlideLink? readSlideLink(
   final sound = keepSound?.call(relAttr(child(click, 'snd'), 'embed'));
   final onlySound = sound == null ? null : SoundLink(sound);
   final action = attr(click, 'action') ?? '';
-  final rel = relAttr(click, 'id');
+  // A video on the web: `a:videoFile`, with `r:link`.
+  final rel = relAttr(click, 'id') ?? relAttr(click, 'link');
   if (action.startsWith('ppaction://hlinkshowjump')) {
     final jump = Uri.tryParse(action)?.queryParameters['jump'];
     final to = switch (jump) {
@@ -73,7 +78,16 @@ SlideLink? readSlideLink(
     if (r == null || !r.external) return onlySound;
     final scheme = Uri.tryParse(r.target)?.scheme.toLowerCase();
     if (scheme == 'http' || scheme == 'https' || scheme == 'mailto') {
-      return WebLink(r.target, sound: sound);
+      // YouTube's address for a player in a page shows an error on its own.
+      final player = RegExp(
+        r'^https?://www\.youtube(?:-nocookie)?\.com/embed/([\w-]+)',
+      ).firstMatch(r.target);
+      return WebLink(
+        player == null
+            ? r.target
+            : 'https://www.youtube.com/watch?v=${player[1]}',
+        sound: sound,
+      );
     }
   }
   return onlySound;
@@ -86,6 +100,12 @@ XmlElement? clickOf(XmlElement shape) {
     if (click != null) return click;
   }
   return null;
+}
+
+/// Where the video of a `p:pic` is, if it has one.
+XmlElement? videoOf(XmlElement picture) {
+  final props = at(picture, ['nvPicPr', 'nvPr']);
+  return child(props, 'videoFile') ?? child(props, 'quickTimeFile');
 }
 
 /// The number of a shape on its slide, if it has one.
@@ -107,9 +127,10 @@ String nameOf(XmlElement shape) =>
 enum _Level { slide, layout, master }
 
 class _DeckReader {
-  _DeckReader(this.p, this.slideIndex);
+  _DeckReader(this.p, this.slideIndex, {required this.keepsVideos});
 
   final PptxPackage p;
+  final bool keepsVideos;
 
   /// The slides shown: part path to index.
   final Map<String, int> slideIndex;
@@ -122,7 +143,7 @@ class _DeckReader {
     keepSound: (rel) => keepSound(owner, rel),
   );
   final Map<String, Uint8List> images = {};
-  final Map<String, Uint8List> sounds = {};
+  final Map<String, Uint8List> sounds = {}, videos = {};
   late final size = slideSizeEmu(p);
 
   /// The presentation's table styles (`ppt/tableStyles.xml`).
@@ -169,11 +190,24 @@ class _DeckReader {
     return target;
   }
 
-  /// The sounds of the pictures below [tree], played as [plays] says.
+  /// The key of the video [rel] of [part], if it is in the file.
+  String? keepVideo(String part, String? rel) {
+    final target = p.target(part, rel);
+    if (target == null || !p.has(target)) return null;
+    if (keepsVideos && !videos.containsKey(target)) {
+      final bytes = p.bytes(target);
+      if (bytes == null) return null;
+      videos[target] = bytes;
+    }
+    return target;
+  }
+
+  /// The sounds and videos of the pictures below [tree], played as [plays]
+  /// says.
   Map<int, SlideMedia> media(
     XmlElement? tree,
     String part,
-    Map<int, SlideMedia Function(String sound)> plays,
+    Map<int, MediaOf> plays,
   ) {
     final out = <int, SlideMedia>{};
     for (final e
@@ -181,16 +215,26 @@ class _DeckReader {
             ? const <XmlElement>[]
             : descendantsNamed(tree, 'pic')) {
       final props = at(e, ['nvPicPr', 'nvPr']);
-      final audio = child(props, 'audioFile') ?? child(props, 'wavAudioFile');
+      final video = videoOf(e);
+      final link =
+          video ?? child(props, 'audioFile') ?? child(props, 'wavAudioFile');
       final id = idOf(e);
-      if (audio == null || id == null) continue;
+      if (link == null || id == null) continue;
+      final keep = video == null ? keepSound : keepVideo;
       // The file itself is in `p14:media`; older ones link to it.
       final inside = descendantsNamed(props!, 'media').firstOrNull;
-      final sound =
-          keepSound(part, relAttr(inside, 'embed')) ??
-          keepSound(part, relAttr(audio, 'embed') ?? relAttr(audio, 'link'));
-      if (sound == null) continue;
-      out[id] = plays[id]?.call(sound) ?? SlideMedia(sound);
+      final file =
+          keep(part, relAttr(inside, 'embed')) ??
+          keep(part, relAttr(link, 'embed') ?? relAttr(link, 'link'));
+      if (file == null) continue;
+      double trimmed(String side) =>
+          double.tryParse(attr(child(inside, 'trim'), side) ?? '') ?? 0;
+      out[id] = (plays[id] ?? SlideMedia.new)(
+        file,
+        video: video != null,
+        start: trimmed('st'),
+        cut: trimmed('end'),
+      );
     }
     return out;
   }
@@ -467,7 +511,7 @@ class _TreeReader {
       rotation: place.rotation,
       flipH: place.flipH,
       flipV: place.flipV,
-      link: ctx.readLink(clickOf(e)),
+      link: ctx.readLink(clickOf(e)) ?? ctx.readLink(videoOf(e)),
       image: key,
       crop: cropOf(child(blipFill, 'srcRect')),
       geometry: geometryOf(props) ?? const PresetGeometry('rect'),

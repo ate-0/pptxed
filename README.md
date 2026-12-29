@@ -1,6 +1,6 @@
 # pptxed
 
-Shows PowerPoint files (.pptx) in a Flutter app: slides, animations, slide changes, buttons and sounds. It reads and draws
+Shows PowerPoint files (.pptx) in a Flutter app: slides, animations, slide changes, buttons, sounds and videos. It reads and draws
 the file itself, so it needs no internet and no other app.
 
 ![The example: text line by line, shapes that move, a button that shows an answer](doc/show.gif)
@@ -28,7 +28,7 @@ player.dispose(); // when done
 A tap, `→`, the space bar or a clicker plays the next animation, then turns the slide. `←` goes back.
 
 To show a slide as a picture instead: `(await SlideDeck.open(path)).renderPage(0, 1920)`.
-To draw the show yourself: `SlidePlayer.paint`, `next`, `back` and `tap`.
+To draw the show yourself: `SlidePlayer.paint`, `next`, `back` and `tap`, with a `SlideVideoLayer` under it for the videos.
 
 The example: `cd example && flutter create . && flutter run`.
 
@@ -48,10 +48,12 @@ The same player, packed into one web page that needs no internet: `pptxed.show("
 | Buttons | Next, back, first, last, a certain slide, end the show, web links, sounds, and animations a click on a shape starts |
 | Timing | Slides that go on by themselves after a set time, and shows that start again at the end |
 | Sounds | Of animations, slide changes and buttons; music and recorded voices |
+| Videos | With a click, by themselves or in an animation; trimmed, cropped, turned, over and over, or on the whole slide. What lies on a video stays on it. Those on YouTube open in the browser |
 
 ## What does not
 
-- Videos: their picture is shown.
+- Videos the device itself cannot play: their picture is shown. `.mp4` plays everywhere but on Linux; old `.wmv` files only on Windows.
+- A video that an animation moves is a picture until it lies in its own place again.
 - Charts: a gray box, unless the file holds a picture of the chart.
 - WordArt effects, shadows and 3-D.
 - Slide changes in 3-D are close to PowerPoint's, not the same to the last detail. Prestige is played as a fade.

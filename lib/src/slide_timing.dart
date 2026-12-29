@@ -201,7 +201,7 @@ class SoundChange extends Change {
 
 enum MediaCommand { play, toggle, pause, stop }
 
-/// Starts or stops the sound of a shape.
+/// Starts or stops the sound or the video of a shape.
 class MediaChange extends Change {
   const MediaChange(this.shape, this.command, {this.from = 0});
   final int shape;
@@ -211,7 +211,8 @@ class MediaChange extends Change {
   final double from;
 }
 
-/// The sound a picture on a slide plays (music, a recorded voice).
+/// The sound a picture on a slide plays (music, a recorded voice), or the video
+/// that plays in its place.
 class SlideMedia {
   const SlideMedia(
     this.sound, {
@@ -219,9 +220,14 @@ class SlideMedia {
     this.loops = false,
     this.hidden = false,
     this.slides = 1,
+    this.video = false,
+    this.start = 0,
+    this.cut = 0,
+    this.fills = false,
+    this.rewinds = false,
   });
 
-  /// Its key in the deck's sounds.
+  /// Its key in the deck's sounds, or videos.
   final String sound;
   final double volume;
   final bool loops;
@@ -231,6 +237,18 @@ class SlideMedia {
 
   /// How many slides it goes on for.
   final int slides;
+
+  final bool video;
+
+  /// Trimmed in PowerPoint: milliseconds left out at its start and at its end
+  /// (the end only of a video).
+  final double start, cut;
+
+  /// The video fills the whole slide while it plays.
+  final bool fills;
+
+  /// When it is over, the video's picture comes back; else its last moment stays.
+  final bool rewinds;
 }
 
 /// How a slide takes the place of the one before.

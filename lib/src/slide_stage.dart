@@ -28,13 +28,15 @@ class SlideStage {
     }
 
     for (final e in slide.elements) {
-      if (slide.media[e.id]?.hidden ?? false) continue;
+      final media = slide.media[e.id];
+      final video = media?.video ?? false;
+      if (!video && (media?.hidden ?? false)) continue;
       final own = targets[e.id];
-      if (own == null) {
+      if (own == null && !video) {
         still.add(e);
       } else {
         rest();
-        final moving = _Moving(e, own, fonts);
+        final moving = _Moving(e, own ?? const [], fonts);
         _layers.add(moving);
         _moving[e.id!] = moving;
       }
@@ -47,6 +49,9 @@ class SlideStage {
   final int index;
   final SlideImages images;
   final FontChoice fonts;
+
+  /// The shapes whose video plays: [paint] leaves their place open.
+  Set<int> videos = const {};
   final List<_Layer> _layers = [];
   final Map<int, _Moving> _moving = {};
 
@@ -79,8 +84,9 @@ class SlideStage {
 
   /// Whether [e] can be seen once [applied] was done.
   bool shows(SlideElement e, List<Applied> applied) {
+    if (_isAway(e)) return false;
     final moving = _moving[e.id];
-    if (moving == null) return !(_media[e.id]?.hidden ?? false);
+    if (moving == null) return true;
     var visible = moving.whole.atFirst;
     for (final (change, _) in applied) {
       if (change is VisibilityChange &&
@@ -95,7 +101,10 @@ class SlideStage {
   Iterable<SlideElement> seen(List<Applied> applied) =>
       deck.slides[index].elements.where((e) => shows(e, applied));
 
-  Map<int, SlideMedia> get _media => deck.slides[index].media;
+  /// Whether [e] is only there while it plays, and does not.
+  bool _isAway(SlideElement e) =>
+      (deck.slides[index].media[e.id]?.hidden ?? false) &&
+      !videos.contains(e.id);
 
   /// Draws the slide [px] device pixels per EMU, [applied] done to it: all of
   /// it, or only its [backdrop] or its [content].
@@ -146,6 +155,7 @@ class SlideStage {
 
   void _paintMoving(Canvas c, _Moving layer, double px, List<Applied> applied) {
     final e = layer.element;
+    if (_isAway(e)) return;
     final motions = {
       for (final part in [layer.whole, ...layer.parts])
         part: Motion(part.box, deck.size, visible: part.atFirst),
@@ -159,6 +169,11 @@ class SlideStage {
     }
     final whole = motions[layer.whole]!;
     if (!whole.visible) return;
+    // shortcut: a video that an animation moves or fades is a picture until it
+    // lies in its own place again, until the player's picture moves with it.
+    if (videos.contains(e.id) && whole.home) {
+      return ElementPainter(c, images, fonts, open: true).element(e, px);
+    }
     _placed(c, whole, layer.whole.area, e.rotation, () {
       for (final part in layer.parts.isEmpty ? [layer.whole] : layer.parts) {
         final m = motions[part]!;

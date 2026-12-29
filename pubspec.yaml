@@ -1,5 +1,5 @@
 name: pptxed
-description: "Shows PowerPoint files (.pptx) in a Flutter app: slides, buttons, animations, transitions and sounds."
+description: "Shows PowerPoint files (.pptx) in a Flutter app: slides, buttons, animations, transitions, sounds and videos."
 version: 0.2.0
 repository: https://github.com/ate-0/pptxed
 
@@ -15,11 +15,14 @@ dependencies:
   path_provider: ^2.1.6
   url_launcher: ^6.3.3
   xml: ^7.0.1
+  video_player: ^2.14.1
+  video_player_win: ^3.3.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  video_player_platform_interface: ^6.9.0
 
 flutter:
   # Drawn in place of PowerPoint's fonts, each made to the same widths, so

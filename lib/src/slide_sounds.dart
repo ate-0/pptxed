@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+
+import 'device_files.dart';
 
 /// Plays the sounds of slides.
 abstract interface class SlideSounds {
@@ -30,15 +31,8 @@ abstract interface class SlideSound {
 
 /// The device's own player. A sound it cannot play is left out.
 class DeviceSounds implements SlideSounds {
-  Future<Directory>? _folder;
-  final Map<String, Future<String>> _files = {};
+  final DeviceFiles _files = DeviceFiles();
   final Set<_DeviceSound> _playing = {};
-
-  /// `.mp3` for `music.mp3`.
-  static String _kindOf(String name) {
-    final dot = name.lastIndexOf('.');
-    return dot < 0 ? '' : name.substring(dot).toLowerCase();
-  }
 
   /// A browser wants to be told.
   static const _mimeTypes = {
@@ -53,14 +47,7 @@ class DeviceSounds implements SlideSounds {
 
   /// Every device plays files, but not every one plays bytes.
   Future<String> _file(String name, Uint8List bytes) =>
-      _files[name] ??= () async {
-        final folder = await (_folder ??= getTemporaryDirectory().then(
-          (d) => d.createTemp('pptxed'),
-        ));
-        final file = File('${folder.path}/${_files.length}${_kindOf(name)}');
-        await file.writeAsBytes(bytes);
-        return file.path;
-      }();
+      _files.of(name, (to) => File(to).writeAsBytes(bytes));
 
   @override
   SlideSound start(
@@ -85,7 +72,7 @@ class DeviceSounds implements SlideSounds {
       await player.setReleaseMode(loops ? ReleaseMode.loop : ReleaseMode.stop);
       await player.play(
         kIsWeb
-            ? BytesSource(bytes, mimeType: _mimeTypes[_kindOf(name)])
+            ? BytesSource(bytes, mimeType: _mimeTypes[DeviceFiles.kindOf(name)])
             : DeviceFileSource(await _file(name, bytes)),
         volume: volume,
         position: from == Duration.zero ? null : from,
@@ -99,11 +86,7 @@ class DeviceSounds implements SlideSounds {
     for (final sound in _playing.toList()) {
       sound.stop();
     }
-    try {
-      await (await _folder)?.delete(recursive: true);
-    } catch (e) {
-      debugPrint('pptxed: could not delete the sound files ($e).');
-    }
+    await _files.dispose();
   }
 }
 

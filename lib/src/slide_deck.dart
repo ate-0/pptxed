@@ -26,7 +26,8 @@ class SlideDeck {
     FontChoice fonts = const FontChoice(),
   }) async {
     final bytes = await (read ?? (p) => File(p).readAsBytes())(path);
-    final deck = await Isolate.run(() => parsePptx(bytes));
+    final file = read == null ? path : null;
+    final deck = await Isolate.run(() => parsePptx(bytes, path: file));
     return SlideDeck.of(deck, fonts: fonts);
   }
 

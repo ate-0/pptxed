@@ -17,9 +17,10 @@ import 'slide_stage.dart';
 import 'slide_text.dart';
 import 'slide_timeline.dart';
 import 'slide_timing.dart';
+import 'slide_videos.dart';
 
-/// Runs a slide show: animations, the change from slide to slide, sounds, and
-/// what a tap on the slide does. Tells its listeners when it looks different.
+/// Runs a slide show: animations, the change from slide to slide, sounds,
+/// videos, and what a tap on the slide does. Tells its listeners when it looks different.
 ///
 /// The app says which slide is in front ([show]), and passes on clicks ([next],
 /// [back], [tap]).
@@ -29,8 +30,10 @@ class SlidePlayer extends ChangeNotifier {
     this.fonts = const FontChoice(),
     this.onlyMoving = false,
     SlideSounds? sounds,
+    SlideVideos? videos,
     SlideImages? images,
   }) : _sounds = sounds ?? DeviceSounds(),
+       _videos = videos ?? DeviceVideos(),
        _images = images ?? SlideImages();
 
   /// Reads the PowerPoint at [path], away from the screen's thread. Throws a
@@ -45,6 +48,7 @@ class SlidePlayer extends ChangeNotifier {
   /// false for them).
   final bool onlyMoving;
   final SlideSounds _sounds;
+  final SlideVideos _videos;
   final SlideImages _images;
 
   int _index = -1;
@@ -73,15 +77,26 @@ class SlidePlayer extends ChangeNotifier {
   int get index => _index;
 
   /// Whether slide [i] is drawn by this player: every one, or with [onlyMoving]
-  /// those that have animations or come in with a slide change.
+  /// those that have animations or videos or come in with a slide change.
   bool performs(int i) {
     if (i < 0 || i >= deck.slides.length) return false;
     final slide = deck.slides[i];
     return !onlyMoving ||
         slide.timing != null ||
         slide.transition != null ||
-        slide.media.values.any((m) => m.hidden);
+        slide.media.values.any((m) => m.hidden || m.video);
   }
+
+  /// The videos on the slide in front that can be seen, back to front, for the
+  /// [SlideVideoLayer]; one that [fills] the slide lies over all of it.
+  List<({SlideElement element, bool fills, SlideVideo video})> get videos => [
+    if (_playing.isNotEmpty)
+      for (final e in deck.slides[_index].elements)
+        if (_playing[e.id]
+            case _Playing(sound: final SlideVideo video, :final media)
+            when video.picture != null)
+          (element: e, fills: media.fills, video: video),
+  ];
 
   /// Whether a click has something left to play on this slide, and whether
   /// going back takes an animation away before it leaves the slide.
@@ -177,6 +192,9 @@ class SlidePlayer extends ChangeNotifier {
   bool get _waiting => _stage == null && performs(_index);
 
   void _enter({required bool back}) {
+    for (final media in deck.slides[_index].media.values) {
+      if (media.video) _videos.prepare(deck, media);
+    }
     final timing = deck.slides[_index].timing;
     _timeline = timing == null ? null : SlideTimeline(timing, finished: back);
     if (back) _timeline?.sounds(double.infinity); // heard already
@@ -304,6 +322,10 @@ class SlidePlayer extends ChangeNotifier {
     const nothing = (used: false, link: null);
     if (_index < 0 || _change != null || _waiting) return nothing;
     final slide = deck.slides[_index];
+    if (videos.where((v) => v.fills).lastOrNull case final video?) {
+      _command(MediaChange(video.element.id!, MediaCommand.toggle));
+      return (used: true, link: null);
+    }
     final applied = _applied;
     bool shown(SlideElement e) => _stage?.shows(e, applied) ?? true;
     final link = linkAt(slide, at, slop: slop, fonts: fonts, shown: shown);
@@ -326,6 +348,7 @@ class SlidePlayer extends ChangeNotifier {
   /// Whether a tap at [at] would do anything.
   bool answers(ui.Offset at, {double slop = 0}) {
     if (_index < 0 || _waiting) return false;
+    if (videos.any((v) => v.fills)) return true;
     final slide = deck.slides[_index];
     final applied = _applied;
     bool shown(SlideElement e) => _stage?.shows(e, applied) ?? true;
@@ -348,6 +371,8 @@ class SlidePlayer extends ChangeNotifier {
       _sharpen();
     }
     final stage = _stage;
+    final showing = videos;
+    if (showing.any((v) => v.fills)) return;
     final canvasRect = ui.Offset.zero & into.size;
     canvas
       ..save()
@@ -368,6 +393,8 @@ class SlidePlayer extends ChangeNotifier {
     } else {
       final scale = into.width / _width;
       final whole = ui.Offset.zero & deck.size * _px;
+      // Open in the slide, not in what is under it.
+      if (showing.isNotEmpty) canvas.saveLayer(canvasRect, ui.Paint());
       canvas.scale(scale);
       if (_change case final change?) {
         change.paint(
@@ -378,6 +405,7 @@ class SlidePlayer extends ChangeNotifier {
       } else {
         stage.paint(canvas, _px, _applied);
       }
+      if (showing.isNotEmpty) canvas.restore();
     }
     canvas.restore();
   }
@@ -447,6 +475,7 @@ class SlidePlayer extends ChangeNotifier {
 
   void _changed() {
     _forgetStill();
+    _stage?.videos = {for (final v in videos) v.element.id!};
     _steps.value = (
       next: _timeline?.hasNext ?? false,
       back: _timeline?.hasBack ?? false,
@@ -470,7 +499,8 @@ class SlidePlayer extends ChangeNotifier {
   }
 
   // Sounds: one of an effect, a button or a slide change at a time (a new one
-  // ends the one before, as in PowerPoint), and those of pictures beside it.
+  // ends the one before, as in PowerPoint), and those of pictures and videos
+  // beside it.
 
   SlideSound? _effectSound;
   final Map<int, _Playing> _playing = {};
@@ -514,8 +544,17 @@ class SlidePlayer extends ChangeNotifier {
         now.paused = false;
       case MediaCommand.play || MediaCommand.toggle:
         final media = deck.slides[_index].media[id];
-        final bytes = deck.sounds[media?.sound];
-        if (media == null || bytes == null) return;
+        if (media == null) return;
+        final from = Duration(
+          milliseconds: (media.start + change.from).round(),
+        );
+        if (media.video) {
+          now?.sound.stop();
+          _startVideo(id, media, from);
+          return;
+        }
+        final bytes = deck.sounds[media.sound];
+        if (bytes == null) return;
         now?.sound.stop();
         late final _Playing playing;
         playing = _Playing(
@@ -524,12 +563,12 @@ class SlidePlayer extends ChangeNotifier {
             bytes,
             volume: media.volume,
             loops: media.loops,
-            from: Duration(milliseconds: change.from.round()),
+            from: from,
             onEnd: () {
               if (_playing[id] == playing) _playing.remove(id);
             },
           ),
-          media.slides,
+          media,
         );
         _playing[id] = playing;
       case MediaCommand.pause:
@@ -541,22 +580,50 @@ class SlidePlayer extends ChangeNotifier {
     }
   }
 
-  /// [by] slides on: ends the sounds that do not go on that far.
-  void _endMedia(int by) {
-    for (final id in _playing.keys.toList()) {
-      final playing = _playing[id]!..slides -= by.abs();
-      if (playing.slides <= 0) _playing.remove(id)!.sound.stop();
-    }
+  void _startVideo(int id, SlideMedia media, Duration from) {
+    late final SlideVideo video;
+    late final _Playing playing;
+    video = _videos.start(
+      deck,
+      media,
+      from: from,
+      onShow: () {
+        if (_playing[id] == playing) _changed();
+      },
+      onEnd: () {
+        if (_playing[id] != playing) return;
+        playing.paused = true;
+        if (media.rewinds || media.fills || video.picture == null) {
+          _playing.remove(id);
+          video.stop();
+        }
+        _changed();
+      },
+    );
+    playing = _playing[id] = _Playing(video, media);
   }
 
-  /// Silence: the show is over, or out of sight.
+  /// [by] slides on: ends the sounds that do not go on that far.
+  void _endMedia(int by) => _end((playing) {
+    playing.slides -= by.abs();
+    return playing.slides <= 0;
+  });
+
+  /// Silence, and no videos: the show is over, or out of sight.
   void stopSounds() {
     _effectSound?.stop();
     _effectSound = null;
-    for (final playing in _playing.values.toList()) {
-      playing.sound.stop();
+    _end((_) => true);
+  }
+
+  void _end(bool Function(_Playing) over) {
+    var seen = false;
+    for (final id in _playing.keys.toList()) {
+      if (!over(_playing[id]!)) continue;
+      final sound = _playing.remove(id)!.sound..stop();
+      seen |= sound is SlideVideo;
     }
-    _playing.clear();
+    if (seen) _changed();
   }
 
   @override
@@ -564,6 +631,7 @@ class SlidePlayer extends ChangeNotifier {
     _disposed = true;
     stopSounds();
     unawaited(_sounds.dispose());
+    unawaited(_videos.dispose());
     _clear();
     _ticker.dispose();
     _images.dispose();
@@ -581,10 +649,11 @@ typedef _Changing = ({
 });
 
 class _Playing {
-  _Playing(this.sound, this.slides);
+  _Playing(this.sound, this.media);
   final SlideSound sound;
+  final SlideMedia media;
 
   /// How many slides, this one included, it goes on for.
-  int slides;
+  late int slides = media.slides;
   bool paused = false;
 }

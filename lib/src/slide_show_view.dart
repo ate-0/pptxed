@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'slide_links.dart';
 import 'slide_model.dart';
 import 'slide_player.dart';
+import 'slide_video_layer.dart';
 
 /// A slide show: as big as fits, in the middle. A tap, `→`, the space bar or a
 /// clicker plays the next animation or turns the slide; `←` goes back. The
@@ -167,14 +168,20 @@ class SlideShowViewState extends State<SlideShowView> {
                   goTo(_player.index + 1);
                 }
               },
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: _SlidePaint(
-                    _player,
-                    MediaQuery.devicePixelRatioOf(context),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SlideVideoLayer(player: _player),
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size.infinite,
+                      painter: _SlidePaint(
+                        _player,
+                        MediaQuery.devicePixelRatioOf(context),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
