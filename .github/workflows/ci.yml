@@ -25,7 +25,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test tool example/lib
+      - run: dart format --output=none --set-exit-if-changed lib test tool example/lib embed/player/lib
       - run: flutter analyze
       - run: flutter test
 

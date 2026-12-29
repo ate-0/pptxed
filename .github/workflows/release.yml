@@ -1,0 +1,59 @@
+# Adds the ready-made C libraries and the npm package to a release.
+name: Release files
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  c-library:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64, files: libpptxed.so }
+          - { os: ubuntu-22.04-arm, name: linux-arm64, files: libpptxed.so }
+          - { os: macos-latest, name: macos-arm64, files: libpptxed.dylib }
+          - { os: windows-latest, name: windows-x64, files: pptxed.dll pptxed.dll.lib }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: embed
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - run: cargo build --release && cargo test --release
+      - run: |
+          cp pptxed.h ../LICENSE target/release
+          cd target/release
+          tar -czf "$GITHUB_WORKSPACE/pptxed-${{ matrix.name }}.tar.gz" pptxed.h LICENSE ${{ matrix.files }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pptxed-${{ matrix.name }}
+          path: pptxed-${{ matrix.name }}.tar.gz
+      - if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" "$GITHUB_WORKSPACE/pptxed-${{ matrix.name }}.tar.gz"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: embed
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm pack
+      - run: python3 check.py
+      - if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" pptxed-*.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}

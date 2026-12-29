@@ -34,6 +34,10 @@ The example: `cd example && flutter create . && flutter run`.
 
 On Linux, sounds need GStreamer: `libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev` to build.
 
+## In Python, Rust, C and JavaScript
+
+The same player, packed into one web page that needs no internet: `pptxed.show("lesson.pptx")`. See [embed](embed).
+
 ## What works
 
 | | |

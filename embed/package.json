@@ -1,0 +1,14 @@
+{
+  "name": "pptxed",
+  "version": "0.2.0",
+  "description": "Shows PowerPoint files (.pptx) with animations and sounds, offline",
+  "license": "MIT",
+  "repository": "github:heshamhassan12345678-eng/pptxed",
+  "type": "module",
+  "exports": {
+    ".": "./pptxed.js",
+    "./html": "./html.js",
+    "./pptxed.html": "./pptxed.html"
+  },
+  "files": ["pptxed.js", "html.js", "pptxed.html"]
+}

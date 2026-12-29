@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pptxed"
+version = "0.2.0"
+description = "Shows PowerPoint files (.pptx) with animations and sounds, offline"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = ["pywebview>=5"]
+
+[project.urls]
+Homepage = "https://github.com/heshamhassan12345678-eng/pptxed"
+
+[tool.setuptools]
+packages = ["pptxed"]
+package-dir = { pptxed = "." }
+package-data = { pptxed = ["pptxed.html"] }

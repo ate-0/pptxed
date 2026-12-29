@@ -18,3 +18,7 @@ __pycache__/
 /example/analysis_options.yaml
 /example/.gitignore
 .idea/
+/embed/target/
+/embed/Cargo.lock
+/embed/dist/
+*.egg-info/

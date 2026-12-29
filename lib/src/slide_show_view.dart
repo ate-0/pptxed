@@ -27,10 +27,11 @@ class SlideShowView extends StatefulWidget {
   final void Function(String url)? openUrl;
 
   @override
-  State<SlideShowView> createState() => _SlideShowViewState();
+  State<SlideShowView> createState() => SlideShowViewState();
 }
 
-class _SlideShowViewState extends State<SlideShowView> {
+/// Reached with a `GlobalKey<SlideShowViewState>`, for buttons of your own.
+class SlideShowViewState extends State<SlideShowView> {
   /// The slide shown before this one (PowerPoint's "last slide viewed").
   int? _lastViewed;
 
@@ -62,19 +63,22 @@ class _SlideShowViewState extends State<SlideShowView> {
     if (_player.index < 0) _player.show(0);
   }
 
-  void _goTo(int index, {bool back = false}) {
+  /// Brings slide [index] (from 0) to the front; after the last one the show ends.
+  void goTo(int index, {bool back = false}) {
     if (index >= _player.deck.slides.length) return widget.onEnd?.call();
     final before = _player.index;
     _player.show(index, back: back);
     if (_player.index != before) _lastViewed = before;
   }
 
-  void _next() {
-    if (!_player.next()) _goTo(_player.index + 1);
+  /// The next animation, or the next slide.
+  void next() {
+    if (!_player.next()) goTo(_player.index + 1);
   }
 
-  void _back() {
-    if (!_player.back()) _goTo(_player.index - 1, back: true);
+  /// One animation or slide back.
+  void back() {
+    if (!_player.back()) goTo(_player.index - 1, back: true);
   }
 
   void _follow(SlideLink link) {
@@ -82,20 +86,20 @@ class _SlideShowViewState extends State<SlideShowView> {
       case JumpLink(:final jump):
         switch (jump) {
           case SlideJump.next:
-            _goTo(_player.index + 1);
+            goTo(_player.index + 1);
           case SlideJump.previous:
-            _goTo(_player.index - 1);
+            goTo(_player.index - 1);
           case SlideJump.first:
-            _goTo(0);
+            goTo(0);
           case SlideJump.last:
-            _goTo(_player.deck.slides.length - 1);
+            goTo(_player.deck.slides.length - 1);
           case SlideJump.lastViewed:
-            if (_lastViewed case final last?) _goTo(last);
+            if (_lastViewed case final last?) goTo(last);
           case SlideJump.end:
             widget.onEnd?.call();
         }
       case SlideIndexLink(:final index):
-        _goTo(index);
+        goTo(index);
       case WebLink(:final url):
         final open = widget.openUrl;
         final uri = Uri.tryParse(url);
@@ -115,10 +119,10 @@ class _SlideShowViewState extends State<SlideShowView> {
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space) {
-      _next();
+      next();
     } else if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageUp) {
-      _back();
+      back();
     } else {
       return KeyEventResult.ignored;
     }
@@ -144,7 +148,7 @@ class _SlideShowViewState extends State<SlideShowView> {
                   slop: 8 * size.width / box.maxWidth,
                 );
                 if (link != null) _follow(link);
-                if (!used) _next();
+                if (!used) next();
               },
               child: RepaintBoundary(
                 child: CustomPaint(

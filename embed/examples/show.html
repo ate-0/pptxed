@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Needs a web server, as every page with modules: python3 -m http.server, then /examples/show.html -->
+<meta charset="utf-8">
+<title>pptxed</title>
+<style>body { margin: 0 } #slides { height: 90vh }</style>
+<input type="file" accept=".pptx">
+<div id="slides"></div>
+<script type="module">
+  import { show } from '../pptxed.js';
+  document.querySelector('input').onchange = (e) => show(document.querySelector('#slides'), e.target.files[0]);
+</script>

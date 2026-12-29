@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pptxed</title>
+<style>html, body { margin: 0; height: 100%; background: #000 }</style>
+</head>
+<body>
+<script>
+// The player, made by embed/build.py from https://github.com/heshamhassan12345678-eng/pptxed.
+// Everything it needs is in this file: it asks nothing from the internet.
+const player = new Promise((ready) => { window.pptxedReady = ready; });
+
+window.pptxed = {
+  /** Shows a .pptx: its bytes, a Blob or File, or base64 text. Resolves to the number of slides. */
+  async open(file) {
+    const bytes = typeof file === 'string'
+      ? Uint8Array.from(atob(file), (c) => c.charCodeAt(0))
+      : new Uint8Array(file.arrayBuffer ? await file.arrayBuffer() : file);
+    return (await player).open(bytes);
+  },
+  /** The next animation, or the next slide. */
+  next: async () => (await player).next(),
+  /** One animation or slide back. */
+  back: async () => (await player).back(),
+  /** Slide [index], from 0. */
+  goTo: async (index) => (await player).goTo(index),
+  /** Called when the show is over. */
+  onEnd: null,
+};
+</script>
+<script type="application/json" id="files">/*FILES*/</script>
+<script>
+(async () => {
+  const packed = JSON.parse(document.getElementById('files').textContent);
+  const unpack = (name) => new Response(
+    new Blob([Uint8Array.from(atob(packed[name]), (c) => c.charCodeAt(0))])
+      .stream().pipeThrough(new DecompressionStream('gzip')));
+  // The engine asks for its fonts here. What is not packed does not exist.
+  window.fetch = async (url) => {
+    const name = decodeURIComponent(url);
+    return name in packed ? unpack(name) : new Response(null, { status: 404 });
+  };
+  const run = async (name) => {
+    const script = document.createElement('script');
+    script.textContent = await unpack(name).text();
+    document.head.append(script);
+  };
+  await run('canvaskit.js');
+  const engine = await unpack('canvaskit.wasm').arrayBuffer();
+  window.flutterCanvasKit = await CanvasKitInit({
+    instantiateWasm(imports, done) {
+      WebAssembly.instantiate(engine, imports).then((made) => done(made.instance, made.module));
+      return {};
+    },
+  });
+  await run('main.dart.js');
+})();
+</script>
+</body>
+</html>
