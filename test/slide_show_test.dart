@@ -349,6 +349,38 @@ void main() {
     player.dispose();
   });
 
+  testWidgets('Morph and changes in 3-D, played', (tester) async {
+    for (final (effect, half) in [
+      // What is new fades in during the second half.
+      ('<p159:morph xmlns:p159="p159" option="byObject"/>', 0.5),
+      ('<p14:prism xmlns:p14="p14"/>', null),
+      ('<p14:prism xmlns:p14="p14" isContent="1"/>', null),
+    ]) {
+      final player = SlidePlayer(
+        _deck(
+          _square(2),
+          after: '<p:transition spd="slow">$effect</p:transition>',
+        ),
+        sounds: Heard(),
+      )..show(_slide);
+      await _blue(tester, player, 2); // the player learns its size
+      player
+        ..show(0)
+        ..show(_slide);
+      final time = player.deck.slides[_slide].transition!.duration.round();
+      await _wait(tester, time ~/ 4);
+      if (half != null) expect(await _blue(tester, player, 2), 0);
+      await tester.pump(Duration(milliseconds: time ~/ 2));
+      if (half != null) {
+        expect(await _blue(tester, player, 2), closeTo(half, 0.03));
+      }
+      await tester.pump(Duration(milliseconds: time ~/ 2));
+      expect(await _blue(tester, player, 2), 1);
+      expect(tester.binding.transientCallbackCount, 0);
+      player.dispose();
+    }
+  });
+
   test('when a slide goes on by itself, as the file says', () {
     const never = '<p:transition advClick="0"/>';
     const timed = '<p:transition advTm="4000"><p:fade/></p:transition>';

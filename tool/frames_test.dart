@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pptxed/pptxed.dart';
 import 'package:pptxed/src/slide_change.dart';
+import 'package:pptxed/src/slide_morph.dart';
 import 'package:pptxed/src/slide_stage.dart';
 import 'package:pptxed/src/slide_timeline.dart';
 
@@ -73,16 +74,31 @@ void main() {
               : from.paint(c, px, const []),
         );
         final next = drawn((c) => stage.paint(c, px, const []));
+        final morph = t.kind != 'morph' || from == null
+            ? null
+            : SlideMorph(
+                deck,
+                from: index - 1,
+                to: index,
+                seen: from.seen(const []),
+                next: stage.seen(const []),
+                images: images,
+                fonts: const FontChoice(),
+                px: px,
+              );
         rows.add([
           for (final s in shares)
-            (c) => paintTransition(
-              c,
-              ui.Rect.fromLTWH(0, 0, width, high),
-              t,
-              s,
-              old,
-              next,
-            ),
+            if (morph != null)
+              (c) => morph.paint(c, px, s)
+            else
+              (c) => paintTransition(
+                c,
+                ui.Rect.fromLTWH(0, 0, width, high),
+                t,
+                s,
+                old,
+                next,
+              ),
         ]);
       }
       if (slideOf.timing case final timing?) {
