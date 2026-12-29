@@ -5,7 +5,7 @@ the file itself, so it needs no internet and no other app.
 
 ![The example: text line by line, shapes that move, a button that shows an answer](doc/show.gif)
 
-pptxed is the PowerPoint reader of [Boarded](https://github.com/heshamhassan12345678-eng/boarded-app), a school whiteboard.
+pptxed is the PowerPoint reader of [Boarded](https://github.com/ate-0/boarded-app), a school whiteboard.
 
 ## Use it
 
@@ -13,7 +13,7 @@ pptxed is the PowerPoint reader of [Boarded](https://github.com/heshamhassan1234
 dependencies:
   pptxed:
     git:
-      url: https://github.com/heshamhassan12345678-eng/pptxed
+      url: https://github.com/ate-0/pptxed
       ref: v0.1.0
 ```
 
