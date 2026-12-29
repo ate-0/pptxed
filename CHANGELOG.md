@@ -1,4 +1,4 @@
-## 0.2.0 (not published yet)
+## 0.2.0
 
 - Shapes filled with the slide's background show it. They were white, and so was the white text on them.
 - Slides go on by themselves after the time set in PowerPoint, and a show can start again at the end.
