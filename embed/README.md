@@ -5,9 +5,9 @@ needs no internet and nothing next to it. The libraries here open it in a window
 
 | | Install | Show a PowerPoint |
 |---|---|---|
-| Python | `pip install "git+https://github.com/heshamhassan12345678-eng/pptxed#subdirectory=embed"` | `pptxed.show("lesson.pptx")` |
-| Rust | `pptxed = { git = "https://github.com/heshamhassan12345678-eng/pptxed" }` | `pptxed::show("lesson.pptx")?;` |
-| C, C++ | The library for your system and `pptxed.h`, from [Releases](https://github.com/heshamhassan12345678-eng/pptxed/releases) | `pptxed_show("lesson.pptx");` |
+| Python | `pip install "git+https://github.com/ate-0/pptxed#subdirectory=embed"` | `pptxed.show("lesson.pptx")` |
+| Rust | `pptxed = { git = "https://github.com/ate-0/pptxed" }` | `pptxed::show("lesson.pptx")?;` |
+| C, C++ | The library for your system and `pptxed.h`, from [Releases](https://github.com/ate-0/pptxed/releases) | `pptxed_show("lesson.pptx");` |
 | JavaScript | `npm install` with the address of `pptxed-….tgz` from Releases | `await show(element, file)` |
 
 `show` opens a window and comes back when it is closed or the show is over. In JavaScript it fills an element of your page

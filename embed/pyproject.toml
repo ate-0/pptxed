@@ -11,7 +11,7 @@ requires-python = ">=3.9"
 dependencies = ["pywebview>=5"]
 
 [project.urls]
-Homepage = "https://github.com/heshamhassan12345678-eng/pptxed"
+Homepage = "https://github.com/ate-0/pptxed"
 
 [tool.setuptools]
 packages = ["pptxed"]

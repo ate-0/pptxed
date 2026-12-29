@@ -4,7 +4,7 @@ version = "0.2.0"
 edition = "2021"
 description = "Shows PowerPoint files (.pptx) with animations and sounds, offline"
 license = "MIT"
-repository = "https://github.com/heshamhassan12345678-eng/pptxed"
+repository = "https://github.com/ate-0/pptxed"
 include = ["pptxed.rs", "pptxed.h", "pptxed.html"]
 
 [lib]
